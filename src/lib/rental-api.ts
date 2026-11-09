@@ -1,12 +1,13 @@
 /** Consultas de reserva sin caché: nunca reutilizar disponibilidad ni estados de pago. */
 export const RENTAL_BACKEND = process.env.NEXT_PUBLIC_BACKEND_URL || 'https://agent.showtimeprop.com';
-export type RentalSettings = { enabled: boolean; nightly_price_usd: number | null; min_nights: number; max_guests: number; balance_cash_allowed: boolean; cancellation_policy: string; check_in_time: string; check_out_time: string };
+export type BookingMode = 'off' | 'inquiry' | 'online';
+export type RentalSettings = { booking_mode: BookingMode; deposit_pct: number; enabled: boolean; nightly_price_usd: number | null; min_nights: number; max_guests: number; balance_cash_allowed: boolean; cancellation_policy: string; check_in_time: string; check_out_time: string };
 export type RentalDay = { date: string; status: 'free' | 'occupied'; nightly_price_usd_cents: number | null };
 export type RentalCalendar = { days: RentalDay[]; settings: RentalSettings; landing_token: string };
 export type RentalQuote = { check_in: string; check_out: string; guests: number; nights: number; minimum_nights: number; nightly_prices_usd_cents: number[]; subtotal_usd_cents: number; discount_usd_cents: number; total_usd_cents: number; total_ars_cents: number | null; deposit_usd_cents: number; deposit_ars_cents: number | null; balance_usd_cents: number; balance_ars_cents: number | null; quote_fingerprint: string | null; ars_error: string | null; policy_text: string };
 export type RentalAvailability = { available: boolean; quote: RentalQuote | null; error?: string; minimum_nights: number; alternatives: { check_in: string; check_out: string }[]; settings: RentalSettings; landing_token: string };
 export type RentalHold = { code: string; init_point: string; expires_at: string; deposit_ars_cents: number; total_usd_cents: number; policy_text: string };
-export type RentalBooking = { code: string; status: string; payment_status: string; property_name: string; check_in: string; check_out: string; guests: number; total_usd_cents: number; deposit_ars_cents: number; policy_text: string; balance_method: 'mp' | 'cash'; expires_at: string };
+export type RentalBooking = { payment_url: string | null; code: string; status: string; payment_status: string; property_name: string; check_in: string; check_out: string; guests: number; total_usd_cents: number; deposit_ars_cents: number; policy_text: string; balance_method: 'mp' | 'cash'; expires_at: string };
 export class RentalApiError extends Error {
   constructor(readonly status: number, readonly detail: unknown) {
     const d = detail as { message?: string };
@@ -29,4 +30,14 @@ export function safePaymentUrl(value: string): string {
   const url = new URL(value);
   if (url.protocol !== 'https:' || !['www.mercadopago.com.ar', 'www.mercadopago.com', 'sandbox.mercadopago.com.ar', 'sandbox.mercadopago.com', 'sandbox.www.mercadopago.com.ar', 'sandbox.www.mercadopago.com'].includes(url.hostname) || url.username || url.password) throw new Error('El enlace de pago no es válido. Consultá a la inmobiliaria.');
   return url.href;
+}
+
+export function rentalDate(value: string) { const [year, month, day] = value.split('-'); return `${day}/${month}/${year}`; }
+export function rentalReturnTitle(status: string, payment?: string) {
+  if (status === 'confirmed') return 'Tu reserva está confirmada';
+  if (status === 'completed') return 'Tu estadía finalizó';
+  if (status === 'cancelled') return 'La reserva está cancelada o venció el plazo de pago';
+  if (status === 'hold' && payment === 'failure') return 'El pago no se completó';
+  if (status === 'hold' && payment === 'pending') return 'Mercado Pago está procesando tu pago';
+  return status === 'hold' ? 'Estamos verificando el pago de tu seña' : 'Estado de tu reserva';
 }

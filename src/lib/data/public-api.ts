@@ -39,7 +39,7 @@ export interface PublicTenant {
 }
 
 export interface PublicPropertyFeatures {
-  rental_settings?: { enabled?: boolean; nightly_price_usd?: number | null; min_nights?: number; max_guests?: number; balance_cash_allowed?: boolean; cancellation_policy?: string; check_in_time?: string; check_out_time?: string } | null;
+  rental_settings?: { booking_mode?: 'off' | 'inquiry' | 'online'; deposit_pct?: number; enabled?: boolean; nightly_price_usd?: number | null; min_nights?: number; max_guests?: number; balance_cash_allowed?: boolean; cancellation_policy?: string; check_in_time?: string; check_out_time?: string } | null;
   amenities?: string[] | null;
   apto_credito?: boolean | null;
   financiacion_propia?: boolean | null;

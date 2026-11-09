@@ -22,12 +22,15 @@ const id = '11111111-1111-4111-8111-111111111111';
 const dates = { property_id: id, check_in: '2027-01-01', check_out: '2027-01-04', guests: 2 };
 const calls = [];
 let forcedStatus = 200;
+let bookingMode = 'online';
+let finished = false;
 global.fetch = async (url, options = {}) => {
   calls.push({ url, options });
   if (forcedStatus !== 200) return new Response(JSON.stringify({ detail: 'Cambió la cotización.' }), { status: forcedStatus });
   let value;
-  if (url.includes('/property/')) value = { tenant_slug: 'local', landing_token: 'token-fixture' };
-  else if (url.includes('/availability?')) value = { available: true, minimum_nights: 2, quote: { total_usd_cents: 54000, total_ars_cents: 84780000, deposit_ars_cents: 42390000, balance_usd_cents: 27000, quote_fingerprint: 'a'.repeat(64), nightly_prices_usd_cents: [18000, 18000, 18000], policy_text: 'Política de prueba.' }, alternatives: [] };
+  if (url.includes('/property/')) value = { tenant_slug: 'local', landing_token: 'token-fixture', settings: { booking_mode: bookingMode } };
+  else if (url.includes('/availability?')) value = { settings: { booking_mode: bookingMode }, available: true, minimum_nights: 2, quote: { total_usd_cents: 54000, total_ars_cents: 84780000, deposit_ars_cents: 42390000, balance_usd_cents: 27000, quote_fingerprint: 'a'.repeat(64), nightly_prices_usd_cents: [18000, 18000, 18000], policy_text: 'Política de prueba.' }, alternatives: [] };
+  else if (url.endsWith('/holds') && finished) return new Response(JSON.stringify({ detail: 'Este pedido ya terminó.' }), { status: 409 });
   else if (url.endsWith('/holds')) value = { code: 'ABCDEFGH', init_point: 'https://www.mercadopago.com.ar/checkout/v1/redirect?pref_id=fixture', expires_at: '2027-01-01T12:30:00Z' };
   else if (url.includes('/booking/')) value = { code: 'ABCDEFGH', status: 'hold', balance_method: 'mp' };
   else value = { items: [], total: 0, offset: 0, limit: 10 };
@@ -73,7 +76,7 @@ test('descriptores: sólo pedir hold escribe; se declara consentimiento de pago 
 });
 test('temporario: operación explícita o enabled; both solo no alcanza; schema sin inventar precio', () => {
   assert(isShortTermRental({ operation_type: 'rent_short_term' })); assert(isShortTermRental({ operation_type: 'both', rental_settings: { enabled: true } })); assert(!isShortTermRental({ operation_type: 'both' }));
-  const graph = buildPropertyStructuredData({ property: { name: 'Casa', operation_type: 'rent_short_term', rental_settings: { nightly_price_usd: 180, check_in_time: '15:00', check_out_time: '10:00' } }, tenant: { name: 'Agencia' }, canonicalUrl: 'https://example.test/p/local/casa', portfolioUrl: 'https://example.test/p/local' })['@graph'];
+  const graph = buildPropertyStructuredData({ property: { name: 'Casa', operation_type: 'rent_short_term', rental_settings: { booking_mode: 'online', nightly_price_usd: 180, check_in_time: '15:00', check_out_time: '10:00' } }, tenant: { name: 'Agencia' }, canonicalUrl: 'https://example.test/p/local/casa', portfolioUrl: 'https://example.test/p/local' })['@graph'];
   const lodging = graph.find(x => x['@type'] === 'LodgingBusiness'); assert.equal(lodging.containsPlace['@type'], 'Accommodation'); assert.equal(lodging.priceRange, 'USD 180 por noche'); assert.equal(lodging.potentialAction['@type'], 'ReserveAction'); assert.equal(lodging.checkinTime, '15:00');
 });
 test('OpenAPI: rutas, parámetros, medios de pago y token requeridos coherentes', () => {
@@ -100,4 +103,49 @@ test('una caída de red devuelve un error claro en español y no confirma', asyn
   const previous = global.fetch; global.fetch = async () => { throw new TypeError('network unavailable'); };
   try { const result = await call('quote_rental', dates); assert.equal(result.result.isError, true); assert.match(result.result.content[0].text, /No pudimos conectar con las reservas/); }
   finally { global.fetch = previous; }
+});
+
+
+test('MCP agrega SSR key sólo a lecturas de propiedad/disponibilidad, no a holds ni estado', async () => {
+  process.env.LANDINGS_SSR_KEY = 'fixture-ssr-key'; calls.length = 0;
+  try {
+    await call('check_rental_availability', dates);
+    await call('request_rental_hold', { ...dates, guest_name: 'Ana', guest_whatsapp: '+5491112345678', guest_email: 'ana@example.test', balance_method: 'mp', quote_fingerprint: 'a'.repeat(64) });
+    await call('get_rental_booking', { code: 'ABCDEFGH', phone_last4: '5678' });
+    for (const c of calls) {
+      const header = new Headers(c.options.headers).get('X-Landings-SSR-Key');
+      if (c.url.includes('/property/') || c.url.includes('/availability?')) assert.equal(header, 'fixture-ssr-key');
+      else assert.equal(header, null);
+    }
+  } finally { delete process.env.LANDINGS_SSR_KEY; }
+});
+test('MCP informa modo off/inquiry y deriva a get_property sin intentar holds', async () => {
+  for (const mode of ['off', 'inquiry']) {
+    bookingMode = mode; calls.length = 0;
+    try {
+      for (const tool of ['check_rental_availability', 'quote_rental']) { const r = await call(tool, dates); assert.equal(r.result.structuredContent.booking_mode, mode); assert.match(r.result.content[0].text, /get_property/); }
+      const r = await call('request_rental_hold', dates); assert.equal(r.result.isError, true); assert.match(r.result.content[0].text, /no acepta reservas online/);
+      assert(!calls.some(c => c.url.endsWith('/holds')));
+    } finally { bookingMode = 'online'; }
+  }
+});
+test('un hold terminado pide UUID nuevo, sin reintentar automáticamente', async () => {
+  finished = true;
+  try { const r = await call('request_rental_hold', { ...dates, guest_name: 'Ana', guest_whatsapp: '+5491112345678', guest_email: 'ana@example.test', balance_method: 'mp', quote_fingerprint: 'a'.repeat(64) }); assert.equal(r.result.isError, true); assert.match(r.result.content[0].text, /request_key UUID nuevo/); }
+  finally { finished = false; }
+});
+test('retorno usa el resultado real sobre el parámetro; fechas argentinas', () => {
+  const { rentalReturnTitle, rentalDate } = load('src/lib/rental-api.ts');
+  assert.equal(rentalReturnTitle('hold', 'failure'), 'El pago no se completó');
+  assert.equal(rentalReturnTitle('hold', 'pending'), 'Mercado Pago está procesando tu pago');
+  assert.equal(rentalReturnTitle('confirmed', 'failure'), 'Tu reserva está confirmada');
+  assert.equal(rentalReturnTitle('confirmed', 'pending'), 'Tu reserva está confirmada');
+  assert.equal(rentalDate('2026-12-01'), '01/12/2026');
+});
+
+test('Schema.org no ofrece ReserveAction si la reserva online está apagada', () => {
+  for (const mode of ['off', 'inquiry']) {
+    const graph = buildPropertyStructuredData({ property: { name: 'Casa', operation_type: 'rent_short_term', rental_settings: { booking_mode: mode } }, tenant: { name: 'Agencia' }, canonicalUrl: 'https://example.test/p/local/casa', portfolioUrl: 'https://example.test/p/local' })['@graph'];
+    assert.equal(graph.find(x => x['@type'] === 'LodgingBusiness').potentialAction, undefined);
+  }
 });

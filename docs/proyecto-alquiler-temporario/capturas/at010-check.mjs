@@ -10,7 +10,7 @@ const browser = await chromium.launch({ args: ['--no-sandbox'] });
 try {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1080 }, locale: 'es-AR', colorScheme: 'light' });
   const page = await context.newPage(); const errors = []; const holdRequests = [];
-  let result; let expectedQuoteConflict = false;
+  let result; let firstCode; let expectedQuoteConflict = false; let expectedReadDenied = false;
   await context.route('**/*', async route => {
     const url = new URL(route.request().url());
     if (url.hostname === '127.0.0.1') {
@@ -25,7 +25,7 @@ try {
     return route.fulfill({ status: 200, body: '' });
   });
   page.on('pageerror', e => errors.push(String(e)));
-  page.on('console', m => { if (m.type() === 'error' && !(expectedQuoteConflict && m.text().includes('409 (Conflict)'))) errors.push(m.text()); });
+  page.on('console', m => { if (m.type() === 'error' && !(expectedQuoteConflict && m.text().includes('409 (Conflict)')) && !(expectedReadDenied && /40[34]/.test(m.text()))) errors.push(m.text()); });
   page.on('request', r => { if (r.url().endsWith('/holds') && r.method() === 'POST') holdRequests.push(JSON.parse(r.postData())); });
   page.on('response', r => { if (r.status() >= 500) errors.push(`${r.status()} ${r.url()}`); });
   async function screen(name, locator) {
@@ -34,7 +34,8 @@ try {
   }
   await expect.poll(async () => { try { return (await context.request.get(`${api}/api/public/rentals/prueba-local/11111111-1111-4111-8111-111111111113/calendar?year=2026&month=12`)).status(); } catch { return 0; } }, { timeout: 60000 }).toBe(200);
   const url = `${base}/p/prueba-local/11111111-1111-4111-8111-111111111113`;
-  await page.goto(url, { waitUntil: 'networkidle', timeout: 120000 });
+  const runId = Date.now();
+  await page.goto(`${url}?ref=fixture-online-${runId}`, { waitUntil: 'networkidle', timeout: 120000 });
   const widget = page.locator('#reservar');
   const contrast = await widget.locator(':scope > div').evaluate(node => {
     const style = getComputedStyle(node);
@@ -72,6 +73,7 @@ try {
   expectedQuoteConflict = false;
   const paidLink = page.waitForURL(/mercadopago\.com\.ar/);
   await widget.getByRole('button', { name: 'Reservar y pagar la seña' }).click(); await paidLink;
+  firstCode = result.code;
   expect(result.code).toBeTruthy(); expect(holdRequests[0].balance_method).toBe('mp');
   expect(holdRequests[0].quote_fingerprint).toHaveLength(64); expect(holdRequests[0].landing_token).toBeTruthy();
   await page.goto(`${base}/reserva/${result.code}?payment=success&status=approved`, { waitUntil: 'networkidle' });
@@ -91,6 +93,44 @@ try {
   const sale = properties.find(p => p.operation_type === 'both' && !p.rental_settings.enabled);
   await page.goto(`${base}/p/prueba-local/${sale.id}`, { waitUntil: 'networkidle' });
   await expect(page.locator('#reservar')).toHaveCount(0);
+  // El modo de la ficha lo decide el backend: apagado, consulta u online.
+  await context.request.post(`${api}/__fixture/mode/off`);
+  await page.goto(`${url}?ref=fixture-off-${runId}`, { waitUntil: 'networkidle' });
+  await expect(page.locator('#reservar')).toHaveCount(0);
+  await expect(page.getByText(/Esta herramienta es un módulo adicional/)).toHaveCount(0);
+  await context.request.post(`${api}/__fixture/mode/inquiry`);
+  await page.goto(`${url}?ref=fixture-inquiry-${runId}`, { waitUntil: 'networkidle' });
+  await expect(widget.getByRole('button', { name: 'Consultar estas fechas' })).toBeVisible();
+  await expect(widget.getByRole('button', { name: 'Reservar y pagar la seña' })).toHaveCount(0);
+  await expect(widget.locator('input[name=guest_name]')).toHaveCount(0);
+  await expect(widget.getByText(/Estadía mínima: 1 noche\./)).toBeVisible();
+  next.setUTCDate(23); const inquiryStart = next.toISOString().slice(0, 10); next.setUTCDate(29); const inquiryEnd = next.toISOString().slice(0, 10);
+  await widget.getByLabel('Entrada', { exact: true }).fill(inquiryStart); await widget.getByLabel('Salida', { exact: true }).fill(inquiryEnd);
+  await expect(widget.getByText(/al oficial de hoy/)).toBeVisible();
+  await screen('at010-inquiry-desktop.png', widget);
+  await widget.getByRole('button', { name: 'Consultar estas fechas' }).click();
+  await expect(widget.getByRole('heading', { name: 'Información de contacto' })).toBeVisible();
+  await context.request.post(`${api}/__fixture/mode/online`);
+  // Un 403/404 del calendario se oculta incluso con una ficha previamente online.
+  const calendarPattern = '**/api/public/rentals/**/calendar?*'; let deniedStatus = 403;
+  const deny = route => route.request().method() === 'OPTIONS' ? route.continue() : route.fulfill({ status: deniedStatus, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': base }, body: JSON.stringify({ detail: 'Esta herramienta es un módulo adicional: rentals. Escribinos para activarlo.' }) });
+  await context.route(calendarPattern, deny); expectedReadDenied = true;
+  for (const status of [403, 404]) { deniedStatus = status; await page.goto(`${url}?ref=fixture-denied-${status}-${runId}`, { waitUntil: 'networkidle' }); await expect(page.locator('#reservar')).toHaveCount(0); await expect(page.getByText(/Escribinos para activarlo/)).toHaveCount(0); }
+  await context.unroute(calendarPattern, deny); expectedReadDenied = false;
+  await page.goto(`${base}/reserva/${firstCode}?payment=failure`, { waitUntil: 'networkidle' });
+  await expect(page.getByRole('heading', { name: 'El pago no se completó' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Volver a intentar el pago' })).toHaveAttribute('href', /mercadopago/);
+  await expect(page.getByText(/Tus fechas siguen reservadas hasta/)).toBeVisible();
+  await expect(page.locator('main')).toContainText(start.split('-').reverse().join('/'));
+  await screen('at010-failure-desktop.png', page.locator('main'));
+  await page.setViewportSize({ width: 390, height: 844 }); await screen('at010-failure-mobile.png', page.locator('main')); await page.setViewportSize({ width: 1440, height: 1080 });
+  await page.goto(`${base}/reserva/${firstCode}?payment=pending`, { waitUntil: 'networkidle' });
+  await expect(page.getByRole('heading', { name: 'Mercado Pago está procesando tu pago' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Volver a intentar el pago' })).toHaveCount(0);
+  await context.request.post(`${api}/__fixture/booking/${firstCode}/confirmed`);
+  await page.goto(`${base}/reserva/${firstCode}?payment=failure`, { waitUntil: 'networkidle' });
+  await expect(page.getByRole('heading', { name: 'Tu reserva está confirmada' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Volver a intentar el pago' })).toHaveCount(0);
   if (errors.length) throw Error(JSON.stringify(errors));
   console.log('AT-010 OK: widget desktop/móvil, consulta sin hold, mp/cash persistidos, redirección simulada y retorno sin confirmación falsa; sin overflow ni errores de consola.');
 } finally { await browser.close(); }

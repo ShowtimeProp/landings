@@ -289,7 +289,7 @@ export function buildPropertyStructuredData({
     ...(rental?.nightly_price_usd != null ? { priceRange: `USD ${rental.nightly_price_usd} por noche` } : {}),
     ...(rental?.check_in_time ? { checkinTime: rental.check_in_time } : {}),
     ...(rental?.check_out_time ? { checkoutTime: rental.check_out_time } : {}),
-    potentialAction: { '@type': 'ReserveAction', target: `${canonicalUrl}#reservar` },
+    ...(rental?.booking_mode === 'online' ? { potentialAction: { '@type': 'ReserveAction', target: `${canonicalUrl}#reservar` } } : {}),
   } : null;
   return {
     '@context': 'https://schema.org',

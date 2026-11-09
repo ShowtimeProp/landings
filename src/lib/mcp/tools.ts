@@ -3,8 +3,9 @@
  * Lectura pública y holds temporarios: el usuario paga en Mercado Pago.
  * Universo: inmobiliarias con opt-in de indexación (AE-002); no publica datos del huésped.
  */
+import { backendSsrHeaders } from '@/lib/backend';
 import { createHash } from 'node:crypto';
-import { rentalApi, rentalPath, type RentalAvailability, type RentalHold, type RentalBooking } from '@/lib/rental-api';
+import { rentalApi, RentalApiError, rentalPath, type RentalAvailability, type RentalHold, type RentalBooking, type RentalSettings } from '@/lib/rental-api';
 import {
   type PublicProperty,
   type PublicSearchItem,
@@ -248,8 +249,8 @@ function required(args: Args, key: string, max = 254) {
 async function rentalRef(args: Args) {
   const id = required(args, 'property_id', 36);
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) throw new ToolInputError('property_id debe ser UUID.');
-  const ref = await rentalApi<{ tenant_slug: string; landing_token: string }>(`property/${id}`);
-  return { path: rentalPath(ref.tenant_slug, id), token: ref.landing_token };
+  const ref = await rentalApi<{ tenant_slug: string; landing_token: string; settings: RentalSettings }>(`property/${id}`, { headers: backendSsrHeaders() });
+  return { path: rentalPath(ref.tenant_slug, id), token: ref.landing_token, settings: ref.settings };
 }
 function rentalDates(args: Args) {
   const check_in = required(args, 'check_in', 10), check_out = required(args, 'check_out', 10);
@@ -257,33 +258,42 @@ function rentalDates(args: Args) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(check_in) || !/^\d{4}-\d{2}-\d{2}$/.test(check_out) || !Number.isInteger(guests)) throw new ToolInputError('Indicá fechas YYYY-MM-DD y cantidad entera de huéspedes.');
   return { check_in, check_out, guests: guests as number };
 }
-async function availabilityFor(args: Args) {
+async function availabilityFor(args: Args): Promise<RentalAvailability & { booking_mode: RentalSettings['booking_mode'] }> {
   const ref = await rentalRef(args), dates = rentalDates(args);
-  return rentalApi<RentalAvailability>(`${ref.path}/availability?${new URLSearchParams({ check_in: dates.check_in, check_out: dates.check_out, guests: String(dates.guests) })}`);
+  if (ref.settings.booking_mode === 'off') return { booking_mode: 'off', available: false, quote: null, minimum_nights: 0, alternatives: [], settings: ref.settings, landing_token: ref.token };
+  const data = await rentalApi<RentalAvailability>(`${ref.path}/availability?${new URLSearchParams({ check_in: dates.check_in, check_out: dates.check_out, guests: String(dates.guests) })}`, { headers: backendSsrHeaders() });
+  return { ...data, booking_mode: data.settings.booking_mode };
 }
+const RENTAL_INQUIRY = 'Esta propiedad todavía no acepta reservas online. Consultá las fechas con la inmobiliaria; usá get_property para obtener su contacto.';
 const checkRental: ToolDefinition = {
   name: 'check_rental_availability', title: 'Consultar disponibilidad temporaria',
   description: 'Consulta noches libres, alternativas, cotización USD/ARS, política y estadía mínima. No reserva fechas.',
   inputSchema: { type: 'object', properties: rentalFields, required: Object.keys(rentalFields), additionalProperties: false }, annotations: READ_ONLY,
-  async run(args) { const data = await availabilityFor(args); return text(data.available ? 'Disponible. Revisá cotización y política antes de pedir un hold.' : data.error || 'No disponible. Consultá las alternativas.', data as unknown as Record<string, unknown>); },
+  async run(args) { const data = await availabilityFor(args); return text(data.booking_mode !== 'online' ? RENTAL_INQUIRY : data.available ? 'Disponible. Revisá cotización y política antes de pedir un hold.' : data.error || 'No disponible. Consultá las alternativas.', data as unknown as Record<string, unknown>); },
 };
 const quoteRental: ToolDefinition = {
   name: 'quote_rental', title: 'Cotizar alquiler temporario', description: 'Devuelve desglose por noche, descuento, seña, saldo, política y quote_fingerprint. Precio USD; Mercado Pago cobra ARS al cambio indicado.',
   inputSchema: checkRental.inputSchema, annotations: READ_ONLY,
-  async run(args) { const data = await availabilityFor(args); return { ...text(data.quote ? 'Cotización actual. No confirma ni reserva fechas.' : data.error || 'No se pudo cotizar.', data as unknown as Record<string, unknown>), ...(!data.quote ? { isError: true } : {}) }; },
+  async run(args) { const data = await availabilityFor(args); return { ...text(data.booking_mode !== 'online' ? RENTAL_INQUIRY : data.quote ? 'Cotización actual. No confirma ni reserva fechas.' : data.error || 'No se pudo cotizar.', data as unknown as Record<string, unknown>), ...(!data.quote ? { isError: true } : {}) }; },
 };
 const requestRental: ToolDefinition = {
   name: 'request_rental_hold', title: 'Reservar fechas y obtener enlace de seña',
-  description: 'Crea un hold de 30 minutos y un enlace de Mercado Pago. Mostrá SIEMPRE el enlace al usuario para que pague él. El MCP nunca paga ni confirma la reserva. Pedí nombre, WhatsApp E.164, email y elección del saldo; efectivo sólo si la propiedad lo permite. Reutilizá request_key al reintentar el mismo pedido.',
+  description: 'Crea un hold de 30 minutos y un enlace de Mercado Pago. Mostrá SIEMPRE el enlace al usuario para que pague él. El MCP nunca paga ni confirma la reserva. Pedí nombre, WhatsApp E.164, email y elección del saldo; efectivo sólo si la propiedad lo permite. Reutilizá request_key al reintentar el mismo pedido. Si el pedido anterior ya terminó, mandá un request_key UUID nuevo para volver a intentarlo.',
   inputSchema: { type: 'object', properties: { ...rentalFields, guest_name: { type: 'string', minLength: 2, maxLength: 200 }, guest_whatsapp: { type: 'string', pattern: '^\\+[1-9][0-9]{7,14}$' }, guest_email: { type: 'string', format: 'email' }, balance_method: { type: 'string', enum: ['mp', 'cash'] }, quote_fingerprint: { type: 'string', pattern: '^[a-f0-9]{64}$' }, request_key: { type: 'string', format: 'uuid', description: 'Opcional. Reutilizar para reintentos; omitir genera una clave estable a partir del pedido.' } }, required: [...Object.keys(rentalFields), 'guest_name', 'guest_whatsapp', 'guest_email', 'balance_method', 'quote_fingerprint'], additionalProperties: false },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   async run(args) {
     const ref = await rentalRef(args), dates = rentalDates(args);
+    if (ref.settings.booking_mode !== 'online') return { ...text(RENTAL_INQUIRY, { booking_mode: ref.settings.booking_mode }), isError: true };
     const body = { ...dates, guest_name: required(args, 'guest_name', 200), guest_whatsapp: required(args, 'guest_whatsapp', 16), guest_email: required(args, 'guest_email'), balance_method: optionalEnum(args, 'balance_method', ['mp', 'cash']), quote_fingerprint: required(args, 'quote_fingerprint', 64), source: 'mcp' };
     if (!body.balance_method) throw new ToolInputError('Elegí balance_method: mp o cash.');
     const hash = createHash('sha256').update(JSON.stringify({ property_id: args.property_id, ...body })).digest('hex');
     const request_key = optionalString(args, 'request_key', 36) || `${hash.slice(0, 8)}-${hash.slice(8, 12)}-5${hash.slice(13, 16)}-a${hash.slice(17, 20)}-${hash.slice(20, 32)}`;
-    const result = await rentalApi<RentalHold>(`${ref.path}/holds`, { method: 'POST', body: JSON.stringify({ ...body, request_key, landing_token: ref.token }) });
+    let result: RentalHold;
+    try { result = await rentalApi<RentalHold>(`${ref.path}/holds`, { method: 'POST', body: JSON.stringify({ ...body, request_key, landing_token: ref.token }) }); }
+    catch (error) {
+      if (error instanceof RentalApiError && error.status === 409 && error.message.includes('Este pedido ya terminó') && !error.message.includes('request_key')) throw new ToolInputError(`${error.message} Mandá un request_key UUID nuevo para volver a intentarlo.`);
+      throw error;
+    }
     return text(`Mostrale este enlace al usuario para que pague la seña: ${result.init_point}\nReserva ${result.code}. Fechas en espera hasta ${result.expires_at}. Todavía no está confirmada; el MCP no paga.`, { ...result, request_key });
   },
 };
