@@ -124,13 +124,14 @@ function buildCaptureFields(formData: RentalFormData, step: number) {
 
 type Props = {
   backendUrl: string;
+  propertyId?: string;
   slug: string;
   lang: 'es' | 'en' | 'pt';
   pageUrl: string;
   onTrack?: (eventType: string, eventData?: Record<string, unknown>) => void;
 };
 
-export default function RentalCaptureWizard({ backendUrl, slug, lang, pageUrl, onTrack }: Props) {
+export default function RentalCaptureWizard({ backendUrl, slug, lang, pageUrl, onTrack, propertyId }: Props) {
   const [currentStep, setCurrentStep] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -139,7 +140,7 @@ export default function RentalCaptureWizard({ backendUrl, slug, lang, pageUrl, o
 
   useEffect(() => {
     try {
-      const raw = sessionStorage.getItem(storageKey(slug));
+      const raw = sessionStorage.getItem(storageKey(propertyId ? `${slug}:${propertyId}` : slug));
       if (!raw) return;
       const parsed = JSON.parse(raw) as { leadId?: string; formData?: RentalFormData; step?: number };
       if (parsed.formData) setFormData({ ...EMPTY_FORM, ...parsed.formData });
@@ -150,15 +151,15 @@ export default function RentalCaptureWizard({ backendUrl, slug, lang, pageUrl, o
     } catch {
       // ignore
     }
-  }, [slug]);
+  }, [slug, propertyId]);
 
   useEffect(() => {
     try {
-      sessionStorage.setItem(storageKey(slug), JSON.stringify({ leadId, formData, step: currentStep }));
+      sessionStorage.setItem(storageKey(propertyId ? `${slug}:${propertyId}` : slug), JSON.stringify({ leadId, formData, step: currentStep }));
     } catch {
       // ignore
     }
-  }, [slug, leadId, formData, currentStep]);
+  }, [slug, propertyId, leadId, formData, currentStep]);
 
   const updateField = <K extends keyof RentalFormData>(field: K, value: RentalFormData[K]) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -218,6 +219,7 @@ export default function RentalCaptureWizard({ backendUrl, slug, lang, pageUrl, o
     setIsSubmitting(true);
     setError('');
     try {
+      if (propertyId && wizardStep < 3) return '';
       const payload: Record<string, unknown> = {
         slug,
         full_name: formData.full_name.trim(),
@@ -233,10 +235,12 @@ export default function RentalCaptureWizard({ backendUrl, slug, lang, pageUrl, o
       };
       if (wizardStep >= 3) payload.priority = priority;
 
-      const res = await fetch(`${backendUrl}/api/smart-bios/public/contact`, {
+      const endpoint = propertyId ? '/api/properties/public/contact-email' : '/api/smart-bios/public/contact';
+      const contact = propertyId ? { tenant_slug: slug, property_id: propertyId, full_name: formData.full_name.trim(), email: formData.email.trim(), whatsapp: formData.phone.trim(), message: stepMessage(wizardStep), source: 'rental_inquiry', page_url: pageUrl } : payload;
+      const res = await fetch(`${backendUrl}${endpoint}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(contact),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.detail || 'No se pudo guardar el paso');

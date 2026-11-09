@@ -1,5 +1,7 @@
 'use client';
 
+import RentalBookingWidget from '@/components/RentalBookingWidget';
+import { isShortTermRental } from '@/lib/seo/property-structured-data';
 import type { PublicPropertyFeatures } from '@/lib/data/public-api';
 import { Fragment, useState, useEffect } from 'react';
 import { cleanDescription } from '@/lib/text';
@@ -863,6 +865,7 @@ export function PropertyLandingClient({
           </div>
         )}
 
+        {isShortTermRental(property) && <RentalBookingWidget tenantSlug={tenant.slug} propertyId={property.id} />}
         <section
           id="property-overview"
           data-reveal-id="overview"

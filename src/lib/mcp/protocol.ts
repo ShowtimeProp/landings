@@ -2,17 +2,18 @@
  * Servidor MCP mínimo, sin estado, sobre Streamable HTTP (respuestas JSON).
  *
  * No usa el SDK oficial: arrastra express, hono y otras ~15 dependencias para
- * un servidor de tres herramientas de sólo lectura. Cubre lo que el protocolo
+ * un servidor de lectura de propiedades y holds temporarios. Cubre lo que el protocolo
  * exige a un servidor así: initialize, ping, tools/list, tools/call y
  * notificaciones (202 sin cuerpo).
  */
+import { RentalApiError } from '@/lib/rental-api';
 import { BackendUnavailableError } from '@/lib/backend';
 import { TOOLS, ToolInputError, toolDescriptors } from './tools';
 
 export const SERVER_INFO = {
   name: 'showtimeprop-propiedades',
   title: 'ShowtimeProp — propiedades de inmobiliarias',
-  version: '1.0.0',
+  version: '1.1.0',
 };
 
 export const SUPPORTED_PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
@@ -23,7 +24,7 @@ export const SERVER_INSTRUCTIONS =
   '(Argentina). Usá search_properties para buscar, get_property para la ficha completa con el ' +
   'contacto y list_agencies para ver qué inmobiliarias están incluidas. Los datos los publica ' +
   'cada inmobiliaria: no inventes condiciones que la ficha no diga y derivá consultas y visitas ' +
-  'a su contacto.';
+  'a su contacto. Para temporarios usá check_rental_availability, quote_rental, request_rental_hold y get_rental_booking. Mostrá el enlace para que la persona pague; nunca pagues por ella ni confirmes por el retorno de Mercado Pago.';
 
 type JsonRpcId = string | number | null;
 
@@ -66,7 +67,7 @@ async function callTool(params: Record<string, unknown>) {
     return { result: await tool.run(args) };
   } catch (error) {
     // Errores de ejecución van en el resultado, para que el modelo los vea.
-    if (error instanceof ToolInputError) {
+    if (error instanceof ToolInputError || error instanceof RentalApiError) {
       return { result: { content: [{ type: 'text', text: error.message }], isError: true } };
     }
     if (error instanceof BackendUnavailableError) {

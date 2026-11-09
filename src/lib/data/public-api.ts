@@ -39,6 +39,7 @@ export interface PublicTenant {
 }
 
 export interface PublicPropertyFeatures {
+  rental_settings?: { enabled?: boolean; nightly_price_usd?: number | null; min_nights?: number; max_guests?: number; balance_cash_allowed?: boolean; cancellation_policy?: string; check_in_time?: string; check_out_time?: string } | null;
   amenities?: string[] | null;
   apto_credito?: boolean | null;
   financiacion_propia?: boolean | null;
@@ -180,7 +181,9 @@ export async function searchPublicProperties(params: PublicSearchParams): Promis
     if (value !== undefined && value !== '') query.set(key, String(value));
   }
   const url = `${BACKEND_URL}/api/properties/public/search?${query.toString()}`;
-  const res = await getJson(url);
+  const res = params.available_from || params.available_to
+    ? await fetch(url, { cache: 'no-store', headers: backendSsrHeaders() })
+    : await getJson(url);
   if (!res.ok) throw new BackendUnavailableError(res.status, url);
   return (await res.json()) as PublicSearchResult;
 }

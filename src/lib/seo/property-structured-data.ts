@@ -14,6 +14,10 @@ import type { PublicPropertyFeatures } from '@/lib/data/public-api';
  * no ejerce el corretaje y que cada cliente opera de forma independiente.
  */
 
+export function isShortTermRental(property: { operation_type?: string | null; rental_settings?: { enabled?: boolean } | null }): boolean {
+  return property.operation_type === 'rent_short_term' || property.rental_settings?.enabled === true;
+}
+
 type AddressLike = Record<string, unknown> | null | undefined;
 
 export type StructuredDataProperty = PublicPropertyFeatures & {
@@ -278,8 +282,17 @@ export function buildPropertyStructuredData({
     ],
   };
 
+  const rental = property.rental_settings;
+  const lodging = isShortTermRental(property) ? {
+    '@type': 'LodgingBusiness', '@id': `${canonicalUrl}#lodging`, name: property.name, url: canonicalUrl,
+    containsPlace: { ...accommodation, '@type': 'Accommodation' },
+    ...(rental?.nightly_price_usd != null ? { priceRange: `USD ${rental.nightly_price_usd} por noche` } : {}),
+    ...(rental?.check_in_time ? { checkinTime: rental.check_in_time } : {}),
+    ...(rental?.check_out_time ? { checkoutTime: rental.check_out_time } : {}),
+    potentialAction: { '@type': 'ReserveAction', target: `${canonicalUrl}#reservar` },
+  } : null;
   return {
     '@context': 'https://schema.org',
-    '@graph': [listing, breadcrumbs],
+    '@graph': [listing, breadcrumbs, ...(lodging ? [lodging] : [])],
   };
 }
