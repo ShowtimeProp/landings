@@ -128,6 +128,7 @@ export default async function ListingPage({
                 key={i}
                 src={src}
                 alt={`Foto ${i + 1}`}
+                referrerPolicy="no-referrer"
                 loading={i > 2 ? 'lazy' : undefined}
                 className={`w-full rounded-xl object-cover ${i === 0 ? 'col-span-2 h-64 md:col-span-2' : 'h-32 md:h-40'}`}
               />

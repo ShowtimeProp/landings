@@ -357,7 +357,7 @@ function buildPopupHtml({
   const imageHtml = images.length
     ? `<div class="sp-map-gallery-wrap">
         <div class="sp-map-gallery">${images
-          .map((url, idx) => `<img src="${escapeAttribute(url)}" alt="${escapeAttribute(property.name)} ${idx + 1}" loading="lazy" />`)
+          .map((url, idx) => `<img src="${escapeAttribute(url)}" alt="${escapeAttribute(property.name)} ${idx + 1}" referrerpolicy="no-referrer" loading="lazy" />`)
           .join('')}</div>
         ${images.length > 1 ? `
           <button type="button" class="sp-map-gallery-nav sp-map-gallery-nav--prev" data-sp-map-prev aria-label="Foto anterior">‹</button>

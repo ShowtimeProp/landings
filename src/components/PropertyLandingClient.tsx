@@ -831,6 +831,7 @@ export function PropertyLandingClient({
             <img
               src={cloudinaryLarge(images[0])}
               alt={property.name}
+              referrerPolicy="no-referrer"
               className="absolute inset-0 h-full w-full object-cover"
             />
             <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-black/45" />
@@ -1065,6 +1066,7 @@ export function PropertyLandingClient({
                     <img
                       src={cloudinaryLarge(featuredImage)}
                       alt="Foto 1"
+                      referrerPolicy="no-referrer"
                       className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
                     />
                   </button>
@@ -1080,6 +1082,7 @@ export function PropertyLandingClient({
                           <img
                             src={cloudinaryLarge(url)}
                             alt={`Foto ${index + 1}`}
+                            referrerPolicy="no-referrer"
                             className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
                           />
                         </button>
@@ -1101,6 +1104,7 @@ export function PropertyLandingClient({
                       <img
                         src={cloudinaryThumb(url)}
                         alt={`Foto ${index + 1}`}
+                        referrerPolicy="no-referrer"
                         className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
                       />
                     </button>
@@ -1130,6 +1134,7 @@ export function PropertyLandingClient({
             <img
               src={cloudinaryLarge(images[galleryIndex])}
               alt={`Foto ${galleryIndex + 1}`}
+              referrerPolicy="no-referrer"
               className="max-h-[90vh] max-w-full object-contain"
               onClick={(e) => e.stopPropagation()}
             />
@@ -1179,6 +1184,7 @@ export function PropertyLandingClient({
               <img
                 src={property.floor_plan_url}
                 alt="Plano de la propiedad"
+                referrerPolicy="no-referrer"
                 className="w-full"
               />
             </div>

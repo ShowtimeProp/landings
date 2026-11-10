@@ -786,7 +786,7 @@ export default function SmartBioClient({
                     className={`grid grid-cols-[112px_minmax(0,1fr)] overflow-hidden transition hover:-translate-y-0.5 ${theme.cardClass} ${theme.borderClass}`}
                     onClick={() => track('bio_card_click', { card: 'property', property_id: property.id })}
                   >
-                    <div className="h-28 bg-black/5">{image ? <img src={image} alt={property.name} className="h-full w-full object-cover" /> : null}</div>
+                    <div className="h-28 bg-black/5">{image ? <img src={image} alt={property.name} referrerPolicy="no-referrer" className="h-full w-full object-cover" /> : null}</div>
                     <div className="min-w-0 p-3">
                       <p className="truncate text-sm font-semibold">{property.name}</p>
                       {operation ? <p className={`mt-1 text-xs font-medium ${theme.mutedTextClass}`}>{operation}</p> : null}

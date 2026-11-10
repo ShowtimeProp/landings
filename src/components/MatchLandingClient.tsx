@@ -291,7 +291,7 @@ function PropertyCard({
       <div className="relative aspect-[16/10] overflow-hidden bg-zinc-950">
         {imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={imageUrl} alt={item.name} className="h-full w-full object-cover" />
+          <img src={imageUrl} alt={item.name} referrerPolicy="no-referrer" className="h-full w-full object-cover" />
         ) : (
           <div className="flex h-full w-full items-center justify-center text-sm text-zinc-500">Sin imagen</div>
         )}

@@ -855,6 +855,7 @@ export default function MLSMapClient({
                     <img
                       src={r.image_url}
                       alt=""
+                      referrerPolicy="no-referrer"
                       className="h-14 w-20 flex-none rounded-lg object-cover"
                     />
                   ) : (
@@ -938,7 +939,7 @@ function ListingHoverCard({
     >
       {point.image_url ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={point.image_url} alt="" className="h-36 w-full object-cover" />
+        <img src={point.image_url} alt="" referrerPolicy="no-referrer" className="h-36 w-full object-cover" />
       ) : (
         <div className="h-28 w-full bg-zinc-200" />
       )}
@@ -1015,7 +1016,7 @@ function ListingModal({
             <section className="bg-zinc-900">
               {heroImage ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={heroImage} alt="" className="h-72 w-full object-cover md:h-full md:min-h-[560px]" />
+                <img src={heroImage} alt="" referrerPolicy="no-referrer" className="h-72 w-full object-cover md:h-full md:min-h-[560px]" />
               ) : (
                 <div className="h-72 w-full bg-zinc-800 md:h-full md:min-h-[560px]" />
               )}
@@ -1043,7 +1044,7 @@ function ListingModal({
                 <div className="mt-4 grid grid-cols-4 gap-2">
                   {images.slice(1, 9).map((src, index) => (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img key={`${src}-${index}`} src={src} alt="" className="h-16 rounded-lg object-cover" />
+                    <img key={`${src}-${index}`} src={src} alt="" referrerPolicy="no-referrer" className="h-16 rounded-lg object-cover" />
                   ))}
                 </div>
               )}

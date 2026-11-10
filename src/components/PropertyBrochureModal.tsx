@@ -139,7 +139,7 @@ export default function PropertyBrochureModal({ property, isLight }: Props) {
         ? `${property.currency || 'USD'} ${Number(property.price).toLocaleString('es-AR')}`
         : 'Consultar';
     const photos = selected
-      .map((url, index) => `<img src="${escapeHtml(url)}" alt="Foto ${index + 1}" />`)
+      .map((url, index) => `<img src="${escapeHtml(url)}" alt="Foto ${index + 1}" referrerpolicy="no-referrer" />`)
       .join('');
     popup.document.write(`<!doctype html><html><head><meta charset="utf-8"><title></title>
       <style>
@@ -249,7 +249,7 @@ export default function PropertyBrochureModal({ property, isLight }: Props) {
                       onClick={() => toggleImage(url)}
                       className={`relative overflow-hidden rounded-lg border-2 ${active ? 'border-yellow-400' : 'border-transparent'}`}
                     >
-                      <img src={url} alt={`Foto ${index + 1}`} className="h-32 w-full object-cover" />
+                      <img src={url} alt={`Foto ${index + 1}`} referrerPolicy="no-referrer" className="h-32 w-full object-cover" />
                       <span className="absolute right-2 top-2 rounded-full bg-black/70 px-2 py-1 text-xs text-white">
                         {active ? '✓' : '+'}
                       </span>

@@ -628,7 +628,7 @@ export default function LeadPortalPanelClient() {
                       <a href={href} target="_blank" rel="noreferrer" className={href === '#' ? 'pointer-events-none' : 'block'}>
                         {image ? (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img src={image} alt={favoriteTitle(favorite)} className="h-36 w-full object-cover transition hover:opacity-90" />
+                          <img src={image} alt={favoriteTitle(favorite)} referrerPolicy="no-referrer" className="h-36 w-full object-cover transition hover:opacity-90" />
                         ) : (
                           <div className="flex h-36 items-center justify-center bg-zinc-900 text-sm text-zinc-500">Sin imagen</div>
                         )}

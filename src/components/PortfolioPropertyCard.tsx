@@ -374,6 +374,7 @@ export default function PortfolioPropertyCard({
           <img
             src={currentImage}
             alt={item.name}
+            referrerPolicy="no-referrer"
             className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]"
           />
         ) : (
