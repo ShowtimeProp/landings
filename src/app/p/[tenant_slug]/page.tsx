@@ -1,3 +1,4 @@
+import GuestReviews from '@/components/GuestReviews';
 import type { Metadata } from 'next';
 import { buildPortfolioStructuredData } from '@/lib/seo/portfolio-structured-data';
 import { serializeJsonLd } from '@/lib/seo/serialize-json-ld';
@@ -792,6 +793,7 @@ export default async function PortfolioPage({
           </section>
         )}
 
+        <GuestReviews tenantSlug={tenant_slug} />
         <section className={`mt-10 border-t pt-4 ${isLight ? 'border-zinc-200' : 'border-white/10'}`}>
           <p className={`text-[10px] leading-relaxed ${isLight ? 'text-zinc-500' : 'text-zinc-500'}`}>
             {LEGAL_DISCLAIMER}
