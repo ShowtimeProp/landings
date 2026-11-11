@@ -1,5 +1,7 @@
 'use client';
 
+import GuestReviews from '@/components/GuestReviews';
+import RentalBookingWidget from '@/components/RentalBookingWidget';
 import type { PublicPropertyFeatures } from '@/lib/data/public-api';
 import { Fragment, useState, useEffect } from 'react';
 import { cleanDescription } from '@/lib/text';
@@ -864,6 +866,8 @@ export function PropertyLandingClient({
           </div>
         )}
 
+        <GuestReviews tenantSlug={tenant.slug} propertyId={property.id} />
+        {(property.rental_settings?.booking_mode === 'online' || property.rental_settings?.booking_mode === 'inquiry') && <RentalBookingWidget bookingMode={property.rental_settings.booking_mode} tenantSlug={tenant.slug} propertyId={property.id} />}
         <section
           id="property-overview"
           data-reveal-id="overview"

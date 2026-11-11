@@ -7,6 +7,7 @@ export const llmsHeaders = { 'Content-Type': 'text/plain; charset=utf-8', 'Cache
 export function buildSiteLlms(tenants: IndexableTenant[]): string {
   const sections = [
     '# ShowtimeProp',
+    '## Alquiler temporario\n\nLas propiedades habilitadas permiten consultar disponibilidad, cotizar y pedir una reserva con seña por Mercado Pago del tenant. MCP /mcp: check_rental_availability, quote_rental, request_rental_hold y get_rental_booking. search_properties acepta available_from/available_to. El asistente muestra el link; sólo la persona paga. La reserva queda confirmada después de acreditarse la seña.',
     '> Landings y portfolios de inmobiliarias con tours virtuales 360° en Mar del Plata y zona.',
     `## ShowtimeProp\n\n- [Tours virtuales 360°](https://tours.showtimeprop.com/): Conocé el servicio de tours virtuales.`,
   ];
