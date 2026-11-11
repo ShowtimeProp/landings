@@ -29,7 +29,7 @@ El transporte acepta JSON-RPC por POST; GET /mcp responde 405 porque no hay stre
   city, agency (slug de inmobiliaria), currency, min_price, max_price, min_area,
   min_bedrooms, min_ambientes y apto_credito. Indicá currency al filtrar por precio.
   Paginá con limit (hasta 20) y offset usando el total devuelto.
-- Para temporarios: check_rental_availability y quote_rental reciben property_id, check_in, check_out y guests. request_rental_hold suma contacto, balance_method y quote_fingerprint; devuelve un enlace que debe pagar la persona. get_rental_booking recibe code y phone_last4. El MCP nunca paga. search_properties acepta available_from/available_to.
+- Para temporarios: check_rental_availability y quote_rental reciben property_id, check_in, check_out y guests. Cotización y hold aceptan coupon_code y ref opcionales; el cupón se aplica después de la promo automática y el backend valida el WhatsApp al crear el hold. Nunca calcules ni prometas descuentos. request_rental_hold suma contacto, balance_method y quote_fingerprint; devuelve un enlace que debe pagar la persona. get_rental_booking recibe code y phone_last4. El MCP nunca paga. search_properties acepta available_from/available_to.
 - get_property recibe url del resultado, o agency y slug, y devuelve la ficha con contacto.
 
 ### Buscar con la API HTTP

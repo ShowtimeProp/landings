@@ -149,3 +149,17 @@ test('Schema.org no ofrece ReserveAction si la reserva online está apagada', ()
     assert.equal(graph.find(x => x['@type'] === 'LodgingBusiness').potentialAction, undefined);
   }
 });
+
+test('AT-019: cupón y ref opcionales viajan en quote/hold y cambian la idempotencia', async () => {
+  calls.length = 0;
+  await call('quote_rental', { ...dates, coupon_code: 'ABCD-EF23', ref: 'opaque-ref' });
+  const url = new URL(calls.find(c => c.url.includes('/availability?')).url);
+  assert.equal(url.searchParams.get('coupon_code'), 'ABCD-EF23');
+  assert.equal(url.searchParams.get('ref'), 'opaque-ref');
+  const args = { ...dates, guest_name: 'Ana', guest_whatsapp: '+5491112345678', guest_email: 'ana@example.test', balance_method: 'mp', quote_fingerprint: 'a'.repeat(64), coupon_code: 'ABCD-EF23', ref: 'opaque-ref' };
+  const first = await call('request_rental_hold', args);
+  const second = await call('request_rental_hold', { ...args, coupon_code: 'WXYZ-2345' });
+  assert.notEqual(first.result.structuredContent.request_key, second.result.structuredContent.request_key);
+  const body = JSON.parse(calls.filter(c => c.url.endsWith('/holds'))[0].options.body);
+  assert.equal(body.coupon_code, 'ABCD-EF23'); assert.equal(body.ref, 'opaque-ref');
+});

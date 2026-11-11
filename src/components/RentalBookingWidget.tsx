@@ -1,12 +1,17 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import RentalCaptureWizard from '@/components/smart-bio/RentalCaptureWizard';
-import { RENTAL_BACKEND, RentalApiError, argentinaToday, rentalApi, rentalMoney, rentalPath, safePaymentUrl, type BookingMode, type RentalAvailability, type RentalCalendar, type RentalDay, type RentalHold } from '@/lib/rental-api';
+import { RENTAL_BACKEND, RentalApiError, argentinaToday, rentalApi, rentalMoney, rentalPath, safePaymentUrl, type BookingMode, type RentalAvailability, type RentalCalendar, type RentalDay, type RentalHold, type RentalQuote } from '@/lib/rental-api';
+const subscribeSearch = (notify: () => void) => { window.addEventListener('popstate', notify); return () => window.removeEventListener('popstate', notify); };
 const field = 'min-h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-100';
 const policies: Record<string, string> = { flexible: 'Devolución total hasta 7 días antes de la entrada.', moderate: 'Devolución total hasta 15 días antes de la entrada y del 50 % hasta 7 días antes.', strict: 'La seña no se devuelve.' };
 function monthAt(first: string, offset: number) { const [y, m] = first.split('-').map(Number); return new Date(Date.UTC(y, m - 1 + offset, 1)); }
 export default function RentalBookingWidget({ tenantSlug, propertyId, bookingMode }: { tenantSlug: string; propertyId: string; bookingMode: BookingMode }) {
   const today = argentinaToday();
+  const search = useSyncExternalStore(subscribeSearch, () => window.location.search, () => '');
+  const [couponInput, setCouponCode] = useState<string | null>(null);
+  const couponCode = couponInput ?? new URLSearchParams(search).get('cupon')?.slice(0, 40) ?? '';
+  const refCode = new URLSearchParams(search).get('ref')?.slice(0, 100) || '';
   const [hidden, setHidden] = useState(false);
   const [offset, setOffset] = useState(0);
   const [calendars, setCalendars] = useState<RentalCalendar[]>([]);
@@ -19,7 +24,7 @@ export default function RentalBookingWidget({ tenantSlug, propertyId, bookingMod
   const pendingRequest = useRef<{ signature?: string; request_key?: string }>({});
   const form = useRef<HTMLFormElement>(null);
   const base = rentalPath(tenantSlug, propertyId);
-  const key = `${checkIn}:${checkOut}:${guests}`;
+  const key = `${checkIn}:${checkOut}:${guests}:${couponCode}:${refCode}`;
   const data = availability?.key === key ? availability.data : null;
   const config = calendars[0]?.settings;
   const quote = data?.quote;
@@ -37,12 +42,12 @@ export default function RentalBookingWidget({ tenantSlug, propertyId, bookingMod
     const controller = new AbortController();
     const timeout = setTimeout(() => {
       setLoading(true); setError('');
-      rentalApi<RentalAvailability>(`${base}/availability?check_in=${checkIn}&check_out=${checkOut}&guests=${guests}`, { signal: controller.signal })
+      rentalApi<RentalAvailability>(`${base}/availability?check_in=${checkIn}&check_out=${checkOut}&guests=${guests}&coupon_code=${encodeURIComponent(couponCode)}&ref=${encodeURIComponent(refCode)}`, { signal: controller.signal })
         .then(value => setAvailability({ key, data: value })).catch(e => { if (!controller.signal.aborted) { setAvailability(null); if (e instanceof RentalApiError && [403, 404].includes(e.status)) setHidden(true); else setError(e.message); } })
         .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     }, 250);
     return () => { clearTimeout(timeout); controller.abort(); };
-  }, [base, checkIn, checkOut, guests, key]);
+  }, [base, checkIn, checkOut, guests, key, couponCode, refCode]);
   function pick(day: RentalDay) {
     if (!checkIn || checkOut || day.date <= checkIn) { if (day.status === 'free') { setCheckIn(day.date); setCheckOut(''); } }
     else setCheckOut(day.date);
@@ -54,7 +59,7 @@ export default function RentalBookingWidget({ tenantSlug, propertyId, bookingMod
       const values = new FormData(event.currentTarget);
       const url = new URL(window.location.href); const utm: Record<string, string> = {};
       for (const k of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term']) { const value = url.searchParams.get(k); if (value) utm[k] = value.slice(0, 200); }
-      const payload = { check_in: checkIn, check_out: checkOut, guests, guest_name: String(values.get('guest_name')).trim(), guest_whatsapp: String(values.get('guest_whatsapp')).trim(), guest_email: String(values.get('guest_email')).trim(), balance_method: method === 'cash' && config?.balance_cash_allowed ? 'cash' : 'mp', source: 'web', quote_fingerprint: quote.quote_fingerprint, utm, ref: url.searchParams.get('ref')?.slice(0, 100) || null };
+      const payload = { coupon_code: couponCode || null, check_in: checkIn, check_out: checkOut, guests, guest_name: String(values.get('guest_name')).trim(), guest_whatsapp: String(values.get('guest_whatsapp')).trim(), guest_email: String(values.get('guest_email')).trim(), balance_method: method === 'cash' && config?.balance_cash_allowed ? 'cash' : 'mp', source: 'web', quote_fingerprint: quote.quote_fingerprint, utm, ref: url.searchParams.get('ref')?.slice(0, 100) || null };
       const storageKey = `rental-request:${base}`; const signature = JSON.stringify(payload);
       let previous = pendingRequest.current;
       try { previous = JSON.parse(sessionStorage.getItem(storageKey) || '{}'); } catch { /* Un dato local inválido no impide reservar. */ }
@@ -66,8 +71,12 @@ export default function RentalBookingWidget({ tenantSlug, propertyId, bookingMod
       window.location.assign(safePaymentUrl(result.init_point));
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No pudimos iniciar la reserva. Reintentá.');
-      if (e instanceof RentalApiError && (e.status === 409 || e.status === 403)) {
-        try { const fresh = await rentalApi<RentalAvailability>(`${base}/availability?check_in=${checkIn}&check_out=${checkOut}&guests=${guests}`); setAvailability({ key, data: fresh }); }
+      const correction = e instanceof RentalApiError ? e.detail as { code?: string; quote?: RentalQuote } : null;
+      if (e instanceof RentalApiError && e.status === 409 && correction?.code === 'quote_changed' && correction.quote && data) {
+        // El hold ya conoce el teléfono: puede retirar el beneficio de primera estadía.
+        setAvailability({ key, data: { ...data, quote: correction.quote } });
+      } else if (e instanceof RentalApiError && (e.status === 409 || e.status === 403)) {
+        try { const fresh = await rentalApi<RentalAvailability>(`${base}/availability?check_in=${checkIn}&check_out=${checkOut}&guests=${guests}&coupon_code=${encodeURIComponent(couponCode)}&ref=${encodeURIComponent(refCode)}`); setAvailability({ key, data: fresh }); }
         catch { setAvailability(null); }
       }
       setSubmitting(false);
@@ -85,11 +94,13 @@ export default function RentalBookingWidget({ tenantSlug, propertyId, bookingMod
         <form ref={form} className="space-y-4" onSubmit={submit}><div className="grid gap-3 sm:grid-cols-3"><label className="space-y-1 text-sm">Entrada<input className={field} type="date" min={today} required value={checkIn} onChange={e => setCheckIn(e.target.value)} /></label><label className="space-y-1 text-sm">Salida<input className={field} type="date" min={checkIn || today} required value={checkOut} onChange={e => setCheckOut(e.target.value)} /></label><label className="space-y-1 text-sm">Huéspedes<input className={field} type="number" min={1} max={config.max_guests} required value={guests} onChange={e => setGuests(Number(e.target.value))} /></label></div>
           {loading && <p role="status" className="text-sm">Cotizando tu estadía…</p>}
           {data && !data.available && <div role="status" className="rounded-xl border p-3 text-sm"><p>{data.error || 'Estas fechas no están disponibles.'}</p>{data.alternatives?.map(a => <button type="button" key={a.check_in} className="mr-3 mt-2 min-h-11 underline" onClick={() => { setCheckIn(a.check_in); setCheckOut(a.check_out); }}>{a.check_in} → {a.check_out}</button>)}</div>}
-          {quote && <div className="rounded-2xl bg-white p-4 dark:bg-zinc-900"><p className="text-xl font-semibold">{rentalMoney(quote.total_usd_cents)} <span className="text-sm font-normal">· ≈ {rentalMoney(quote.total_ars_cents, 'ARS')} al oficial de hoy</span></p><p className="mt-2 text-sm">{quote.nights} {quote.nights === 1 ? 'noche' : 'noches'} · {mode === 'online' ? 'Seña ahora' : 'Seña'}: <strong>{rentalMoney(quote.deposit_ars_cents, 'ARS')}</strong>. Saldo: {rentalMoney(quote.balance_usd_cents)} al cambio del día de pago.</p>{quote.discount_usd_cents > 0 && <p className="mt-1 text-sm">Descuento incluido: {rentalMoney(quote.discount_usd_cents)}.</p>}{quote.ars_error && <p role="alert" className="mt-2 text-sm text-red-600">{quote.ars_error}</p>}</div>}
+          <label className="block text-sm">¿Tenés un código de descuento?<input className={field} value={couponCode} maxLength={40} placeholder="ABCD-EF23" onChange={e => setCouponCode(e.target.value)} /></label>
+          {quote?.coupon_error && <p role="alert" className="text-sm text-red-600">{quote.coupon_error}</p>}
+          {quote && <div className="rounded-2xl bg-white p-4 dark:bg-zinc-900"><p className="text-xl font-semibold">{rentalMoney(quote.total_usd_cents)} <span className="text-sm font-normal">· ≈ {rentalMoney(quote.total_ars_cents, 'ARS')} al oficial de hoy</span></p><p className="mt-2 text-sm">{quote.nights} {quote.nights === 1 ? 'noche' : 'noches'} · {mode === 'online' ? 'Seña ahora' : 'Seña'}: <strong>{rentalMoney(quote.deposit_ars_cents, 'ARS')}</strong>. Saldo: {rentalMoney(quote.balance_usd_cents)} al cambio del día de pago.</p>{quote.discount_usd_cents > 0 && <p className="mt-1 text-sm">Descuento incluido: {rentalMoney(quote.discount_usd_cents)}.</p>}{quote.coupon_discount_usd_cents > 0 && <p className="mt-1 text-sm">Cupón: −{rentalMoney(quote.coupon_discount_usd_cents)}.</p>}{quote.ars_error && <p role="alert" className="mt-2 text-sm text-red-600">{quote.ars_error}</p>}</div>}
           <p className="text-sm"><strong>Cancelación:</strong> {quote?.policy_text || policies[config.cancellation_policy]} Entrada {config.check_in_time} · Salida {config.check_out_time}.</p>
           {mode === 'online' && <><div className="grid gap-3 sm:grid-cols-3"><label className="space-y-1 text-sm">Nombre completo<input name="guest_name" autoComplete="name" className={field} required minLength={2} maxLength={200} /></label><label className="space-y-1 text-sm">WhatsApp<input name="guest_whatsapp" type="tel" autoComplete="tel" className={field} required pattern="\+[1-9][0-9]{7,14}" placeholder="+5491123456789" /><span className="block text-xs text-zinc-500">Con + y código de país, sin espacios.</span></label><label className="space-y-1 text-sm">Email<input name="guest_email" type="email" autoComplete="email" className={field} required maxLength={254} /></label></div>
           <fieldset className="space-y-2 text-sm"><legend className="mb-2 font-medium">¿Cómo vas a pagar el saldo?</legend><label className="mr-5 inline-flex min-h-11 items-center gap-2"><input type="radio" name="balance_method" value="mp" checked={method === 'mp'} onChange={() => setMethod('mp')} />Mercado Pago antes de entrar</label>{config.balance_cash_allowed && <label className="inline-flex min-h-11 items-center gap-2"><input type="radio" name="balance_method" value="cash" checked={method === 'cash'} onChange={() => setMethod('cash')} />Efectivo al llegar</label>}</fieldset>
-          {error && <p role="alert" className="text-sm text-red-600">{error}</p>}<button type="submit" disabled={!data?.available || !quote?.quote_fingerprint || Boolean(quote.ars_error) || loading || submitting} className="min-h-12 w-full rounded-xl bg-amber-400 px-5 py-3 font-semibold text-zinc-950 disabled:opacity-40 sm:w-auto">{submitting ? 'Preparando tu reserva…' : 'Reservar y pagar la seña'}</button><p className="text-xs text-zinc-500">Las fechas quedan en espera de pago por 30 minutos. La reserva se confirma cuando se acredita la seña.</p></>}
+          {error && <p role="alert" className="text-sm text-red-600">{error}</p>}<button type="submit" disabled={!data?.available || !quote?.quote_fingerprint || Boolean(quote.ars_error || quote.coupon_error) || loading || submitting} className="min-h-12 w-full rounded-xl bg-amber-400 px-5 py-3 font-semibold text-zinc-950 disabled:opacity-40 sm:w-auto">{submitting ? 'Preparando tu reserva…' : 'Reservar y pagar la seña'}</button><p className="text-xs text-zinc-500">Las fechas quedan en espera de pago por 30 minutos. La reserva se confirma cuando se acredita la seña.</p></>}
         </form></>}
       <button type="button" className="mt-5 min-h-11 text-sm underline underline-offset-4" onClick={() => setInquiry(v => !v)}>{mode === 'inquiry' ? 'Consultar estas fechas' : 'Consultar sin reservar'}</button>
       {inquiry && <div className="mt-4 rounded-2xl border p-4" style={{ '--bio-primary': '#fbbf24', '--bio-primary-fg': '#18181b', '--bio-text': 'inherit', '--bio-muted': '#71717a', '--bio-border': '#a1a1aa', '--bio-bg': 'transparent', '--bio-surface': 'transparent' } as React.CSSProperties}><RentalCaptureWizard backendUrl={RENTAL_BACKEND} slug={tenantSlug} propertyId={propertyId} lang="es" pageUrl={typeof window === 'undefined' ? '' : window.location.href} /></div>}

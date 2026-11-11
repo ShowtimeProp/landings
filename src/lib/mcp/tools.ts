@@ -261,14 +261,14 @@ function rentalDates(args: Args) {
 async function availabilityFor(args: Args): Promise<RentalAvailability & { booking_mode: RentalSettings['booking_mode'] }> {
   const ref = await rentalRef(args), dates = rentalDates(args);
   if (ref.settings.booking_mode === 'off') return { booking_mode: 'off', available: false, quote: null, minimum_nights: 0, alternatives: [], settings: ref.settings, landing_token: ref.token };
-  const data = await rentalApi<RentalAvailability>(`${ref.path}/availability?${new URLSearchParams({ check_in: dates.check_in, check_out: dates.check_out, guests: String(dates.guests) })}`, { headers: backendSsrHeaders() });
+  const data = await rentalApi<RentalAvailability>(`${ref.path}/availability?${new URLSearchParams({ check_in: dates.check_in, check_out: dates.check_out, guests: String(dates.guests), coupon_code: String(args.coupon_code || '').slice(0, 40), ref: String(args.ref || '').slice(0, 100) })}`, { headers: backendSsrHeaders() });
   return { ...data, booking_mode: data.settings.booking_mode };
 }
 const RENTAL_INQUIRY = 'Esta propiedad todavía no acepta reservas online. Consultá las fechas con la inmobiliaria; usá get_property para obtener su contacto.';
 const checkRental: ToolDefinition = {
   name: 'check_rental_availability', title: 'Consultar disponibilidad temporaria',
   description: 'Consulta noches libres, alternativas, cotización USD/ARS, política y estadía mínima. No reserva fechas.',
-  inputSchema: { type: 'object', properties: rentalFields, required: Object.keys(rentalFields), additionalProperties: false }, annotations: READ_ONLY,
+  inputSchema: { type: 'object', properties: { ...rentalFields, coupon_code: { type: 'string', maxLength: 40 }, ref: { type: 'string', maxLength: 100 } }, required: Object.keys(rentalFields), additionalProperties: false }, annotations: READ_ONLY,
   async run(args) { const data = await availabilityFor(args); return text(data.booking_mode !== 'online' ? RENTAL_INQUIRY : data.available ? 'Disponible. Revisá cotización y política antes de pedir un hold.' : data.error || 'No disponible. Consultá las alternativas.', data as unknown as Record<string, unknown>); },
 };
 const quoteRental: ToolDefinition = {
@@ -279,12 +279,12 @@ const quoteRental: ToolDefinition = {
 const requestRental: ToolDefinition = {
   name: 'request_rental_hold', title: 'Reservar fechas y obtener enlace de seña',
   description: 'Crea un hold de 30 minutos y un enlace de Mercado Pago. Mostrá SIEMPRE el enlace al usuario para que pague él. El MCP nunca paga ni confirma la reserva. Pedí nombre, WhatsApp E.164, email y elección del saldo; efectivo sólo si la propiedad lo permite. Reutilizá request_key al reintentar el mismo pedido. Si el pedido anterior ya terminó, mandá un request_key UUID nuevo para volver a intentarlo.',
-  inputSchema: { type: 'object', properties: { ...rentalFields, guest_name: { type: 'string', minLength: 2, maxLength: 200 }, guest_whatsapp: { type: 'string', pattern: '^\\+[1-9][0-9]{7,14}$' }, guest_email: { type: 'string', format: 'email' }, balance_method: { type: 'string', enum: ['mp', 'cash'] }, quote_fingerprint: { type: 'string', pattern: '^[a-f0-9]{64}$' }, request_key: { type: 'string', format: 'uuid', description: 'Opcional. Reutilizar para reintentos; omitir genera una clave estable a partir del pedido.' } }, required: [...Object.keys(rentalFields), 'guest_name', 'guest_whatsapp', 'guest_email', 'balance_method', 'quote_fingerprint'], additionalProperties: false },
+  inputSchema: { type: 'object', properties: { ...rentalFields, coupon_code: { type: 'string', maxLength: 40 }, ref: { type: 'string', maxLength: 100 }, guest_name: { type: 'string', minLength: 2, maxLength: 200 }, guest_whatsapp: { type: 'string', pattern: '^\\+[1-9][0-9]{7,14}$' }, guest_email: { type: 'string', format: 'email' }, balance_method: { type: 'string', enum: ['mp', 'cash'] }, quote_fingerprint: { type: 'string', pattern: '^[a-f0-9]{64}$' }, request_key: { type: 'string', format: 'uuid', description: 'Opcional. Reutilizar para reintentos; omitir genera una clave estable a partir del pedido.' } }, required: [...Object.keys(rentalFields), 'guest_name', 'guest_whatsapp', 'guest_email', 'balance_method', 'quote_fingerprint'], additionalProperties: false },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   async run(args) {
     const ref = await rentalRef(args), dates = rentalDates(args);
     if (ref.settings.booking_mode !== 'online') return { ...text(RENTAL_INQUIRY, { booking_mode: ref.settings.booking_mode }), isError: true };
-    const body = { ...dates, guest_name: required(args, 'guest_name', 200), guest_whatsapp: required(args, 'guest_whatsapp', 16), guest_email: required(args, 'guest_email'), balance_method: optionalEnum(args, 'balance_method', ['mp', 'cash']), quote_fingerprint: required(args, 'quote_fingerprint', 64), source: 'mcp' };
+    const body = { ...dates, coupon_code: args.coupon_code ? String(args.coupon_code).slice(0, 40) : null, ref: args.ref ? String(args.ref).slice(0, 100) : null, guest_name: required(args, 'guest_name', 200), guest_whatsapp: required(args, 'guest_whatsapp', 16), guest_email: required(args, 'guest_email'), balance_method: optionalEnum(args, 'balance_method', ['mp', 'cash']), quote_fingerprint: required(args, 'quote_fingerprint', 64), source: 'mcp' };
     if (!body.balance_method) throw new ToolInputError('Elegí balance_method: mp o cash.');
     const hash = createHash('sha256').update(JSON.stringify({ property_id: args.property_id, ...body })).digest('hex');
     const request_key = optionalString(args, 'request_key', 36) || `${hash.slice(0, 8)}-${hash.slice(8, 12)}-5${hash.slice(13, 16)}-a${hash.slice(17, 20)}-${hash.slice(20, 32)}`;
