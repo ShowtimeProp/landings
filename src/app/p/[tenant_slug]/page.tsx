@@ -48,6 +48,8 @@ type OwnerCaptureConfig = {
 };
 
 type Tenant = {
+  /** Cuenta demo (PU-016): el portfolio lleva noindex. */
+  is_demo?: boolean;
   id: string;
   name: string;
   slug: string;
@@ -385,6 +387,8 @@ export async function generateMetadata({
   return {
     title,
     description,
+    // Cuenta demo (PU-016): se puede abrir con el link, pero no se indexa.
+    ...(data.tenant.is_demo ? { robots: { index: false, follow: false } } : {}),
     alternates: {
       canonical: canonicalUrl,
       types: { 'text/markdown': `${canonicalUrl}.md` },
