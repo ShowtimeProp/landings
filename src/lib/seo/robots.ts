@@ -13,6 +13,7 @@ Disallow: /api/
 Disallow: /m/
 Disallow: /v/
 Disallow: /n/
+Disallow: /l/
 Disallow: /perfil-lead/
 Disallow: /vcard-file/
 
