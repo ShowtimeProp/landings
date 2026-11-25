@@ -6,3 +6,11 @@
 .env*
 !.env.local.example
 *.tsbuildinfo
+
+# Impeccable (skill de diseño): motor descargado y archivos de trabajo
+**/skills/impeccable/scripts/bin/
+**/skills/impeccable/scripts/.impeccable/
+**/.impeccable/hook.cache.json
+.impeccable/live/
+.impeccable/questions/
+.impeccable/mocks/
