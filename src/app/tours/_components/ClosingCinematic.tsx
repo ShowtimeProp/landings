@@ -1,11 +1,12 @@
 "use client";
 
 import { useRef } from "react";
-import { ArrowRight, Compass, Link2, ShieldCheck, Smartphone } from "lucide-react";
-import { content } from "../_lib/content";
+import { Link2, ShieldCheck, Smartphone } from "lucide-react";
+import { content, precioDesde } from "../_lib/content";
 import { waLink } from "../_lib/site";
 import { GlassCta } from "./ui/GlassCta";
 import { CountUp } from "./ui/CountUp";
+import { WhatsAppIcon } from "./ui/WhatsAppIcon";
 
 const badges = [
   { icon: Link2, label: "Link fijo" },
@@ -18,7 +19,7 @@ export function ClosingCinematic() {
 
   function onPointerMove(e: React.PointerEvent<HTMLDivElement>) {
     const el = phoneRef.current;
-    if (!el || window.matchMedia("(pointer: coarse)").matches) return;
+    if (!el || window.matchMedia("(pointer: coarse), (prefers-reduced-motion: reduce)").matches) return;
     const rect = el.getBoundingClientRect();
     const px = (e.clientX - rect.left) / rect.width - 0.5;
     const py = (e.clientY - rect.top) / rect.height - 0.5;
@@ -38,15 +39,12 @@ export function ClosingCinematic() {
         className="relative mx-auto grid w-full max-w-5xl items-center gap-10 overflow-hidden rounded-card border border-hairline-2 bg-surface/80 px-6 py-10 backdrop-blur-sm sm:px-10 sm:py-12 lg:grid-cols-[1.15fr_0.85fr] lg:gap-8"
       >
         <div>
-          <p className="font-tours-sans text-xs font-semibold uppercase tracking-[0.2em] text-gold">
-            {content.closing.kicker}
-          </p>
           <h2
-            className="mt-4 font-tours-sans font-semibold tracking-[-0.035em] text-white"
+            className="font-tours-sans font-semibold tracking-[-0.03em] text-white text-balance"
             style={{ fontSize: "clamp(30px, 5vw, 52px)", lineHeight: 1.08 }}
           >
             {content.closing.title}{" "}
-            <span className="font-tours-serif italic text-gold-gradient">{content.closing.titleAccent}</span>
+            <span className="font-tours-serif italic font-medium text-gold-gradient">{content.closing.titleAccent}</span>
           </h2>
           <p className="mt-5 max-w-md text-body">{content.closing.body}</p>
 
@@ -59,7 +57,7 @@ export function ClosingCinematic() {
             <span className="text-sm text-muted-tours">{content.closing.stat.label}</span>
           </div>
 
-          <ul className="mt-6 flex flex-col items-start gap-2">
+          <ul className="mt-6 flex flex-wrap gap-2">
             {badges.map((badge) => {
               const Icon = badge.icon;
               return (
@@ -75,28 +73,39 @@ export function ClosingCinematic() {
           </ul>
 
           <div className="mt-8">
-            <GlassCta href={waLink(content.whatsappFloat.mensaje)} tone="gold" icon={<ArrowRight className="h-4 w-4" />}>
+            <GlassCta
+              href={waLink(content.closing.mensaje)}
+              tone="gold"
+              icon={<WhatsAppIcon className="h-[18px] w-[18px]" />}
+            >
               {content.closing.ctaPrimary}
             </GlassCta>
+            <p className="mt-3 text-sm text-body">{precioDesde}</p>
           </div>
         </div>
 
         <div
-          className="relative hidden justify-center py-4 sm:flex"
+          className="relative order-first flex justify-center lg:order-none lg:py-4"
           style={{ perspective: "1000px" }}
           onPointerMove={onPointerMove}
           onPointerLeave={onPointerLeave}
         >
           <div
             ref={phoneRef}
-            className="relative h-[340px] w-[170px] rounded-[2.25rem] border-4 border-hairline-2 bg-ink shadow-2xl transition-transform duration-200 ease-out sm:h-[400px] sm:w-[200px]"
+            className="relative h-[340px] w-[160px] rounded-[2.25rem] border-[5px] border-[#2a2a30] bg-ink shadow-[0_30px_60px_-20px_rgba(0,0,0,0.7)] transition-transform duration-200 ease-out sm:h-[420px] sm:w-[198px]"
             style={{ transformStyle: "preserve-3d" }}
           >
-            <div className="absolute left-1/2 top-2 h-4 w-16 -translate-x-1/2 rounded-full bg-hairline-2" />
-            <div className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-surface via-ink to-surface">
-              <Compass className="h-9 w-9 text-gold/70" />
-              <span className="absolute left-[30%] top-[35%] h-2 w-2 animate-pulse rounded-full bg-gold" />
-              <span className="absolute right-[26%] bottom-[32%] h-2 w-2 animate-pulse rounded-full bg-gold" />
+            <div className="relative h-full w-full overflow-hidden rounded-[1.85rem]">
+              <img
+                src="/tours-media/celular-palacio-cosmos.webp"
+                alt={content.closing.celularAlt}
+                width={420}
+                height={909}
+                loading="lazy"
+                decoding="async"
+                className="h-full w-full object-cover object-top"
+              />
+              <span className="absolute left-1/2 top-2 h-[18px] w-16 -translate-x-1/2 rounded-full bg-ink" />
             </div>
           </div>
         </div>

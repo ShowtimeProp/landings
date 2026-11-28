@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import { Menu, X } from "lucide-react";
 import { content } from "../_lib/content";
-import { site, waLink } from "../_lib/site";
+import { site } from "../_lib/site";
 import { GlassCta } from "./ui/GlassCta";
 import { cn } from "@/lib/utils";
 
@@ -48,7 +48,7 @@ export function Navbar() {
         </nav>
 
         <div className="hidden lg:block">
-          <GlassCta href={waLink(content.whatsappFloat.mensaje)} tone="gold" className="!px-5 !py-2.5 !text-sm">
+          <GlassCta href="#presupuesto" tone="gold" className="!px-5 !py-2.5 !text-sm">
             {content.nav.cta}
           </GlassCta>
         </div>
@@ -56,7 +56,7 @@ export function Navbar() {
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
-          className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-hairline-2 text-white lg:hidden"
+          className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-hairline-2 text-white lg:hidden"
           aria-label="Menú"
           aria-expanded={open}
           aria-controls="tours-mobile-navigation"
@@ -67,18 +67,18 @@ export function Navbar() {
 
       {open && (
         <div className="border-t border-hairline bg-ink/95 px-5 py-5 backdrop-blur-xl lg:hidden">
-          <nav id="tours-mobile-navigation" aria-label="Navegación móvil" className="flex flex-col gap-4">
+          <nav id="tours-mobile-navigation" aria-label="Navegación móvil" className="flex flex-col gap-1">
             {content.nav.links.map((link) => (
               <a
                 key={link.href}
                 href={link.href}
                 onClick={() => setOpen(false)}
-                className="text-[15px] font-medium text-body transition-colors hover:text-white"
+                className="flex min-h-11 items-center text-[15px] font-medium text-body transition-colors hover:text-white"
               >
                 {link.label}
               </a>
             ))}
-            <GlassCta href={waLink(content.whatsappFloat.mensaje)} tone="gold" className="mt-2 justify-center">
+            <GlassCta href="#presupuesto" tone="gold" className="mt-3 justify-center" onClick={() => setOpen(false)}>
               {content.nav.cta}
             </GlassCta>
           </nav>

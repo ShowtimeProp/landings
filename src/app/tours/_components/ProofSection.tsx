@@ -7,15 +7,12 @@ export function ProofSection() {
     <section className="relative bg-ink py-16 sm:py-24">
       <div className="mx-auto max-w-5xl px-5">
         <div data-reveal className="text-center">
-          <p className="font-tours-sans text-xs font-semibold uppercase tracking-[0.2em] text-gold">
-            {prueba.kicker}
-          </p>
           <h2
-            className="mx-auto mt-4 max-w-2xl font-tours-sans font-semibold tracking-[-0.035em] text-white"
+            className="mx-auto max-w-2xl font-tours-sans font-semibold tracking-[-0.03em] text-white text-balance"
             style={{ fontSize: "clamp(28px, 4.6vw, 48px)", lineHeight: 1.1 }}
           >
             {prueba.title}{" "}
-            <span className="font-tours-serif italic text-gold-gradient">{prueba.titleAccent}</span>
+            <span className="font-tours-serif italic font-medium text-gold-gradient">{prueba.titleAccent}</span>
           </h2>
           <p className="mx-auto mt-4 max-w-xl text-body">{prueba.body}</p>
         </div>

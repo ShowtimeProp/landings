@@ -36,7 +36,12 @@
   --radius-btn: 0.875rem;
   --radius-card: 1.5rem;
   --radius-pill: 9999px;
+}
 
+/* Las fuentes van en `@theme inline`: --font-schibsted y --font-playfair las define next/font
+   recién en el div .tours-scope (tours/layout.tsx). Con `@theme` común la variable se resolvía
+   en :root, donde no existen, y la página caía a la fuente del sistema. */
+@theme inline {
   --font-tours-sans: var(--font-schibsted), ui-sans-serif, system-ui, sans-serif;
   --font-tours-serif: var(--font-playfair), Georgia, serif;
 }
@@ -80,6 +85,109 @@
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  /* La itálica sobresale de su caja: sin este margen el último glifo de cada línea se cortaba. */
+  padding-inline-end: 0.12em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* Selección y foco con los colores de la marca */
+.tours-scope ::selection {
+  background: rgba(245, 197, 24, 0.85);
+  color: var(--color-ink);
+}
+
+.tours-scope :focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 3px;
+}
+
+/* Portada: panorámica 360 real que gira sola (dos copias de la tira, en bucle). */
+.tours-scope .pano-track {
+  display: flex;
+  height: 100%;
+  width: max-content;
+  animation: tours-pano var(--pano-duration, 140s) linear infinite;
+  /* Arranca con el living y el comedor a la vista (la tira empieza en el pasillo, que es oscuro). */
+  animation-delay: -62s;
+  will-change: transform;
+}
+
+@media (min-width: 768px) {
+  .tours-scope .pano-track {
+    animation-delay: -38s;
+  }
+}
+
+@keyframes tours-pano {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.tours-scope .hotspot {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 9999px;
+  background: var(--color-gold);
+  box-shadow: 0 0 0 0 rgba(245, 197, 24, 0.55);
+  animation: tours-hotspot 2.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+@keyframes tours-hotspot {
+  0% {
+    box-shadow: 0 0 0 0 rgba(245, 197, 24, 0.55);
+  }
+  100% {
+    box-shadow: 0 0 0 14px rgba(245, 197, 24, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tours-scope .pano-track,
+  .tours-scope .hotspot {
+    animation: none;
+  }
+}
+
+/* Cotizador: chips de opción sobre radios nativos */
+.tours-scope .quote-chip {
+  display: inline-flex;
+  min-height: 44px;
+  cursor: pointer;
+  align-items: center;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-hairline-2);
+  background: rgba(10, 10, 11, 0.6);
+  padding: 0.55rem 1.05rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-body);
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    color 160ms ease;
+}
+
+.tours-scope .quote-chip:hover {
+  border-color: rgba(245, 197, 24, 0.45);
+  color: #fff;
+}
+
+.tours-scope input:checked + .quote-chip {
+  border-color: var(--color-gold);
+  background: rgba(245, 197, 24, 0.14);
+  color: #fff;
+}
+
+.tours-scope input:focus-visible + .quote-chip {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 3px;
 }
 
 .tours-scope .text-glimmer {
@@ -211,7 +319,9 @@
   animation: tours-marquee var(--marquee-duration, 44s) linear infinite;
 }
 
-.tours-scope .marquee-track:hover {
+.tours-scope .marquee-track:hover,
+.tours-scope .marquee-track:active,
+.tours-scope .marquee-track:focus-within {
   animation-play-state: paused;
 }
 
@@ -224,43 +334,20 @@
   }
 }
 
+/* Sin animación, el carrusel se recorre deslizando (si no, sólo se veían 1 o 2 tarjetas). */
 @media (prefers-reduced-motion: reduce) {
+  .tours-scope .marquee-mask {
+    overflow-x: auto;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
   .tours-scope .marquee-track {
     animation: none;
   }
-}
 
-/* Flip card 3D */
-.tours-scope .flip-card {
-  perspective: 1400px;
-}
-
-.tours-scope .flip-card-inner {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
-  transform-style: preserve-3d;
-}
-
-.tours-scope .flip-card.is-flipped .flip-card-inner {
-  transform: rotateY(180deg);
-}
-
-.tours-scope .flip-card-face {
-  position: absolute;
-  inset: 0;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-}
-
-.tours-scope .flip-card-face--back {
-  transform: rotateY(180deg);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tours-scope .flip-card-inner {
-    transition: none;
+  .tours-scope .marquee-clone {
+    display: none;
   }
 }
 

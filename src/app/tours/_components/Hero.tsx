@@ -1,75 +1,96 @@
-"use client";
-
-import dynamic from "next/dynamic";
-import { ArrowRight, Play } from "lucide-react";
-import { content } from "../_lib/content";
-import { waLink } from "../_lib/site";
+import { ArrowRight, Play, Rotate3d } from "lucide-react";
+import { content, precioDesde } from "../_lib/content";
 import { GlassCta } from "./ui/GlassCta";
-import { Marquee } from "./ui/Marquee";
 
-const MeshGradient = dynamic(
-  () => import("@paper-design/shaders-react").then((m) => m.MeshGradient),
-  { ssr: false }
-);
+// Panorámica 360 real del living de Palacio Cosmos (el mismo tour de la demo), proyectada como
+// tira cilíndrica: sus dos bordes empalman, así que dos copias seguidas giran sin corte.
+const PANO = { src: "/tours-media/hero-360.webp", srcSm: "/tours-media/hero-360-sm.webp", w: 6144, h: 1213 };
+
+// Puntos de paso reales del tour (pasillo y comedor), en % de la tira.
+const HOTSPOTS = [
+  { left: "25.5%", top: "82%" },
+  { left: "48.5%", top: "76%" },
+];
+
+/**
+ * Una copia de la tira. `ghost` dibuja sólo los puntos de paso (la foto queda invisible pero
+ * ocupa su lugar): va en una segunda pista por encima de la capa oscura, sincronizada con la
+ * primera, para que los puntos se vean dorados y no apagados.
+ */
+function PanoCopy({ hidden, ghost }: { hidden?: boolean; ghost?: boolean }) {
+  return (
+    <div className="relative h-full shrink-0" aria-hidden={hidden || ghost || undefined}>
+      <picture className={ghost ? "invisible" : undefined}>
+        <source media="(max-width: 767px)" srcSet={PANO.srcSm} />
+        <img
+          src={PANO.src}
+          alt={hidden || ghost ? "" : "Living de un departamento en un tour virtual 360"}
+          width={PANO.w}
+          height={PANO.h}
+          fetchPriority={hidden || ghost ? "auto" : "high"}
+          decoding="async"
+          className="h-full w-auto max-w-none select-none"
+          draggable={false}
+        />
+      </picture>
+      {ghost && HOTSPOTS.map((h) => <span key={h.left} className="hotspot" style={{ left: h.left, top: h.top }} />)}
+    </div>
+  );
+}
 
 export function Hero() {
   return (
-    <section className="relative overflow-hidden bg-ink pt-28 pb-16 sm:pt-36 sm:pb-24">
+    <section className="relative flex min-h-[min(92svh,860px)] items-center overflow-hidden bg-ink pt-28 pb-20 sm:pt-32 sm:pb-24">
       <div className="absolute inset-0">
-        <MeshGradient
-          colors={["#0a0a0b", "#1a1305", "#e0a800", "#f5c518", "#0a0a0b"]}
-          speed={0.25}
-          distortion={0.85}
-          swirl={0.55}
-          grainMixer={0.3}
-          grainOverlay={0.15}
-          style={{ width: "100%", height: "100%" }}
-        />
-        <div className="absolute inset-0 bg-ink/55" />
-        <div className="absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-ink to-transparent" />
-        <div className="absolute inset-x-0 bottom-0 h-64 bg-gradient-to-t from-ink to-transparent" />
-      </div>
-
-      <div className="relative mx-auto max-w-5xl px-5 text-center" data-reveal>
-        <p className="font-tours-sans text-xs font-semibold uppercase tracking-[0.2em] text-gold">
-          {content.hero.kicker}
-        </p>
-
-        <h1
-          className="mx-auto mt-5 max-w-3xl font-tours-sans font-semibold tracking-[-0.035em] text-white"
-          style={{ fontSize: "clamp(34px, 6vw, 64px)", lineHeight: 1.06 }}
-        >
-          {content.hero.titleTop}{" "}
-          <span className="font-tours-serif italic text-gold-gradient">{content.hero.titleAccent}</span>
-        </h1>
-
-        <p className="mx-auto mt-6 max-w-xl text-base leading-relaxed text-body sm:text-lg">
-          {content.hero.body}
-        </p>
-
-        <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
-          <GlassCta href={waLink(content.whatsappFloat.mensaje)} tone="gold" icon={<ArrowRight className="h-4 w-4" />}>
-            {content.hero.ctaPrimary}
-          </GlassCta>
-          <GlassCta href="#demo" icon={<Play className="h-4 w-4" />}>
-            {content.hero.ctaSecondary}
-          </GlassCta>
+        <div className="pano-track">
+          <PanoCopy />
+          <PanoCopy hidden />
+        </div>
+        {/* Oscurece del lado del texto y deja ver la panorámica del otro lado. */}
+        <div className="absolute inset-0 bg-ink/65 md:bg-transparent md:bg-gradient-to-r md:from-ink/95 md:via-ink/80 md:to-ink/50 lg:via-ink/60 lg:to-ink/10" />
+        <div className="absolute inset-x-0 top-0 h-36 bg-gradient-to-b from-ink to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-ink to-transparent" />
+        {/* Los puntos sólo aparecen del lado de la foto, nunca sobre el texto (en celular no hay lado libre). */}
+        <div className="pointer-events-none absolute inset-0 hidden md:block md:[mask-image:linear-gradient(to_right,transparent_42%,black_62%)]">
+          <div className="pano-track">
+            <PanoCopy ghost />
+            <PanoCopy ghost />
+          </div>
         </div>
       </div>
 
-      <div className="relative mt-14 sm:mt-20" data-reveal data-reveal-delay="150">
-        <Marquee durationSeconds={32}>
-          {content.hero.features.map((f) => (
-            <div
-              key={f}
-              className="mx-2.5 flex shrink-0 items-center gap-2 rounded-pill border border-hairline-2 bg-surface/70 px-5 py-2.5 backdrop-blur-sm"
-            >
-              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-gold" />
-              <span className="whitespace-nowrap text-[13px] font-medium text-body">{f}</span>
-            </div>
-          ))}
-        </Marquee>
+      <div className="relative mx-auto w-full max-w-6xl px-5">
+        <div className="max-w-xl">
+          <h1
+            className="font-tours-sans font-semibold tracking-[-0.03em] text-white text-balance"
+            style={{ fontSize: "clamp(38px, 6.2vw, 68px)", lineHeight: 1.04 }}
+          >
+            {content.hero.titleTop}{" "}
+            <span className="font-tours-serif italic font-medium text-gold-gradient">{content.hero.titleAccent}</span>
+          </h1>
+
+          <p className="mt-6 max-w-lg text-base leading-relaxed text-white/85 sm:text-lg">{content.hero.body}</p>
+
+          <div className="mt-9 flex flex-col gap-3 sm:flex-row">
+            <GlassCta href="#presupuesto" tone="gold" icon={<ArrowRight className="h-4 w-4" />}>
+              {content.hero.ctaPrimary}
+            </GlassCta>
+            <GlassCta href="#demo" icon={<Play className="h-4 w-4" />}>
+              {content.hero.ctaSecondary}
+            </GlassCta>
+          </div>
+
+          <p className="mt-5 flex items-center gap-2 text-sm font-medium text-white/90">
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-gold" />
+            {precioDesde}
+          </p>
+        </div>
       </div>
+
+      <p className="absolute bottom-5 right-5 hidden items-center gap-1.5 text-xs text-white/70 md:flex">
+        <Rotate3d className="h-3.5 w-3.5 text-gold" />
+        {content.hero.fondoNota}
+      </p>
     </section>
   );
 }

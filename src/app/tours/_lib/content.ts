@@ -3,11 +3,12 @@ import { site } from "./site";
 /**
  * Precios públicos de tours (definidos y confirmados por el dueño el 28-sep-2026). Sólo el
  * tramo más económico: arriba de 50 m² se cotiza. Todo en USD + IVA.
- * Es la única fuente: la FAQ, el Markdown para agentes y el JSON-LD salen de acá.
+ * Es la única fuente: la FAQ, el cotizador, el Markdown para agentes y el JSON-LD salen de acá.
  */
 export const pricing = {
   currency: "USD",
   ivaNota: "Valores en dólares, más IVA.",
+  pagoNota: "Se pueden pagar en pesos, al dólar oficial (BNA vendedor) del día de la factura.",
   tourBase: { price: 40, maxM2: 50 },
   tourAereo: { price: 85, maxM2: 50 },
   hosting: { mesesSinCargo: 3, mensual: 3.5, anual: 35, mesesDeRegaloAnual: 2 },
@@ -25,11 +26,51 @@ const precioHosting =
   `${usd(pricing.hosting.mensual)} por tour por mes, o ${usd(pricing.hosting.anual)} por tour por año ` +
   `(pagando el año, ${pricing.hosting.mesesDeRegaloAnual} meses te quedan de regalo). Más IVA.`;
 
+/** Una sola línea de precio para la portada y el cierre. */
+export const precioDesde = `Desde ${usd(pricing.tourBase.price)} + IVA · ${pricing.hosting.mesesSinCargo} meses de hosting sin cargo`;
+
+/**
+ * Opciones del cotizador. `mensaje` es cómo aparece en el WhatsApp que recibe el bot comercial,
+ * así que va en minúscula y en lenguaje natural.
+ */
+export const cotizador = {
+  tipos: [
+    { id: "vivienda", label: "Departamento o casa", mensaje: "un departamento o casa" },
+    { id: "comercio", label: "Local o comercio", mensaje: "un local o comercio" },
+    { id: "temporario", label: "Alquiler temporario", mensaje: "un alquiler temporario" },
+    { id: "otro", label: "Otro lugar", mensaje: "otro tipo de lugar" },
+  ],
+  superficies: [
+    { id: "hasta50", label: `Hasta ${pricing.tourBase.maxM2} m²`, mensaje: `hasta ${pricing.tourBase.maxM2} m²`, publicado: true },
+    { id: "51a100", label: "51 a 100 m²", mensaje: "entre 51 y 100 m²", publicado: false },
+    { id: "101a200", label: "101 a 200 m²", mensaje: "entre 101 y 200 m²", publicado: false },
+    { id: "mas200", label: "Más de 200 m²", mensaje: "más de 200 m²", publicado: false },
+  ],
+} as const;
+
+export type TipoLugar = (typeof cotizador.tipos)[number]["id"];
+export type Superficie = (typeof cotizador.superficies)[number]["id"];
+
+/** Mensaje de WhatsApp que arma el cotizador (lo lee el bot comercial). */
+export function mensajeCotizacion(tipo: TipoLugar, superficie: Superficie, aereo: boolean): string {
+  const t = cotizador.tipos.find((x) => x.id === tipo) ?? cotizador.tipos[0];
+  const s = cotizador.superficies.find((x) => x.id === superficie) ?? cotizador.superficies[0];
+  let texto =
+    `Hola! Vi la web de tours 360 y quiero presupuesto para ${t.mensaje} de ${s.mensaje}, ` +
+    `${aereo ? "con" : "sin"} tomas aéreas con drone.`;
+  if (s.publicado) {
+    const precio = aereo ? pricing.tourAereo.price : pricing.tourBase.price;
+    texto += ` En la web figura ${usd(precio)} + IVA.`;
+  }
+  return texto;
+}
+
 export const content = {
   meta: {
     title: "Tours Virtuales 360 para inmobiliarias y comercios | ShowtimeProp",
     description:
       "Tours virtuales 360 para inmobiliarias y comercios en Mar del Plata. Desde USD 40 + IVA, con 3 meses de hosting sin cargo y link listo para publicar.",
+    ogImageAlt: "Living de un departamento visto en un tour virtual 360 de ShowtimeProp",
   },
 
   nav: {
@@ -37,43 +78,36 @@ export const content = {
       { href: site.mainUrl, label: "Inicio" },
       { href: "#demo", label: "Ver un tour" },
       { href: "#clientes", label: "Clientes" },
-      { href: "#proceso", label: "Cómo funciona" },
+      { href: "#presupuesto", label: "Precios" },
       { href: "#preguntas", label: "Preguntas" },
     ],
     cta: "Pedir presupuesto",
   },
 
   hero: {
-    kicker: "Producción + hosting, listo para publicar",
     titleTop: "Que conozcan el lugar",
     titleAccent: "antes de pisarlo.",
     body: "Un tour virtual 360 deja que cualquiera entre al lugar desde el celular, a cualquier hora y desde cualquier ciudad. Los que después piden ir en persona van sabiendo lo que van a encontrar.",
     ctaPrimary: "Pedir presupuesto",
-    ctaSecondary: "Ver uno funcionando",
-    features: [
-      "Captura 360 en una sola visita",
-      "Recorrido navegable entre ambientes",
-      "3 meses de hosting sin cargo",
-      "Funciona en celular, sin instalar nada",
-      "Listo para portales, redes y WhatsApp",
-      "Se actualiza cuando cambia el lugar",
-    ],
+    ctaSecondary: "Probar un tour",
+    fondoNota: "De fondo: un tour real, publicado con ShowtimeProp.",
   },
 
   demo: {
-    kicker: "Probalo acá mismo",
     title: "Es un tour real,",
     titleAccent: "de un lugar publicado.",
-    body: "Movete con el dedo o el mouse. Así es exactamente lo que va a ver un interesado antes de escribirte.",
-    fallback: "Si no carga en tu red,",
-    fallbackLink: "abrilo en una pestaña nueva",
+    body: "Probalo acá mismo: movete con el dedo o el mouse. Es exactamente lo que va a ver un interesado antes de escribirte.",
+    play: "Tocá para recorrerlo",
+    loading: "Cargando el recorrido…",
+    abrirAparte: "Abrir en pantalla completa",
     muteNote: "El audio arranca recién cuando tocás el tour, nunca solo.",
+    ctaTexto: "¿Querés uno así de tu lugar?",
   },
 
   problem: {
     title: "Menos vueltas,",
     titleAccent: "más interesados con criterio.",
-    body: "El tour no reemplaza la visita — la hace rendir. El que recorre primero y aun así pide ir, viene con una idea clara de lo que quiere.",
+    body: "El tour no reemplaza la visita: la hace rendir. El que recorre primero y aun así pide ir, viene con una idea clara de lo que quiere.",
     sin: {
       label: "Sin tour virtual",
       items: [
@@ -95,10 +129,9 @@ export const content = {
   },
 
   prueba: {
-    kicker: "Lo que muestra la industria",
     title: "No es un adorno.",
     titleAccent: "Cambia quién te escribe.",
-    body: "No son resultados de un cliente nuestro. Son referencias del rubro: sirven para ver por qué un recorrido rinde más que un puñado de fotos.",
+    body: "No son resultados de un cliente nuestro: son referencias del rubro. Sirven para ver por qué un recorrido rinde más que un puñado de fotos.",
     items: [
       {
         valor: "40%",
@@ -134,49 +167,64 @@ export const content = {
   },
 
   cream: {
-    kicker: "Así se ve del otro lado",
     title: "Un link.",
     titleAccent: "Eso es todo lo que necesitás compartir.",
     body: "Nada de instalar apps ni pedir turno para una videollamada. El interesado toca el link y ya está adentro, moviéndose por su cuenta.",
     points: [
-      "Se abre en cualquier celular o computadora, sin fricción",
-      "Navegación entre ambientes con hotspots claros",
-      "Queda alojado con nosotros, con link permanente",
+      "Se abre en cualquier celular o computadora",
+      "Se pasa de un ambiente a otro tocando los puntos de paso",
+      "Queda alojado con nosotros, con un link que no cambia",
     ],
+    capturaUrl: "tours.showtimeprop.com/comercios/gym/fortaleza-fit",
+    capturaPie: "Fortaleza Fit, Mar de Cobo. Tocá la imagen para recorrerlo.",
+  },
+
+  cotizacion: {
+    title: "Cuánto sale",
+    titleAccent: "tu tour.",
+    body: `Elegí qué lugar es y te mostramos el precio. Hasta ${pricing.tourBase.maxM2} m² está publicado; para lugares más grandes te pasamos el número por WhatsApp.`,
+    tipoLabel: "¿Qué lugar es?",
+    superficieLabel: "¿Cuántos m² cubiertos tiene?",
+    aereoLabel: "Sumar tomas aéreas 360 con drone",
+    aereoAyuda: "Posiciones 360 desde el aire, navegables dentro del mismo tour.",
+    resultadoTour: `Tour 360 hasta ${pricing.tourBase.maxM2} m²`,
+    resultadoAereo: "con tomas aéreas",
+    aCotizar: "Te lo cotizamos",
+    aCotizarTexto: `Arriba de ${pricing.tourBase.maxM2} m² el precio depende de los metros. Mandanos el pedido y te respondemos con el número.`,
+    incluye: ["Captura en una sola visita", "Recorrido navegable", "Link fijo para compartir"],
+    hosting:
+      `Hosting: ${pricing.hosting.mesesSinCargo} meses sin cargo. Después, ${usd(pricing.hosting.mensual)} por mes ` +
+      `o ${usd(pricing.hosting.anual)} por año, por tour.`,
+    cta: "Pedir presupuesto por WhatsApp",
+    ctaNota: "Se abre WhatsApp con el mensaje listo. Lo podés editar antes de enviarlo.",
   },
 
   features: {
-    kicker: "Qué lleva el servicio",
     title: "Lo que incluye",
     titleAccent: "y lo que no.",
     incluye: {
       label: "Incluye",
-      icon: "Check" as const,
       items: [
         {
           titulo: "Captura 360",
-          resumen: "De los ambientes que definas.",
           detalle:
-            "Vamos al lugar y capturamos cada ambiente en 360, en una sola visita. No hace falta que prepares nada más que el acceso.",
+            "Vamos al lugar y capturamos en 360 los ambientes que definas, en una sola visita. No hace falta que prepares nada más que el acceso.",
         },
         {
           titulo: "Recorrido navegable",
-          resumen: "Ambientes conectados con lógica.",
           detalle:
             "Unimos las capturas en un recorrido con puntos de paso donde tienen sentido, para que se entienda la circulación real del lugar.",
         },
         {
           titulo: "Hosting y link",
-          resumen: "3 meses sin cargo, link fijo.",
           detalle:
             "El tour queda alojado en nuestra infraestructura con un link fijo, listo para pegar en cualquier lado. " +
             precioHosting,
         },
         {
           titulo: "Funciona en cualquier lado",
-          resumen: "Celular, tablet o PC.",
           detalle:
-            "Sin instalar nada. El interesado toca el link que le compartiste y entra directo, desde el dispositivo que tenga a mano.",
+            "Celular, tablet o computadora, sin instalar nada. El interesado toca el link que le compartiste y entra directo.",
         },
       ],
     },
@@ -192,7 +240,6 @@ export const content = {
   },
 
   proceso: {
-    kicker: "Cómo es el proceso",
     title: "Tres pasos,",
     titleAccent: "sin vueltas.",
     pasos: [
@@ -218,23 +265,30 @@ export const content = {
   },
 
   clientes: {
-    kicker: "Ya lo usan",
     title: "Inmobiliarias y comercios",
     titleAccent: "que ya recorren distinto.",
     body: "Desde gimnasios hasta inmuebles en venta y alquiler temporario. Tocá una tarjeta para entrar al tour real.",
     ctaCategoria: "Ver tour",
     ctaMultiple: "Elegir propiedad",
+    elegir: "Elegí la propiedad para entrar al tour",
+    ctaTexto: "Gimnasio, veterinaria, departamento o casa: el proceso es el mismo.",
   },
 
   faq: {
-    kicker: "Antes de escribirnos",
     title: "Preguntas",
     titleAccent: "frecuentes.",
     items: [
       {
+        pregunta: "¿Cuánto cuesta?",
+        respuesta:
+          precioTour +
+          " Para superficies mayores o varias unidades, el valor depende de los metros: escribinos con el caso y te pasamos un presupuesto concreto, sin vueltas. " +
+          pricing.pagoNota,
+      },
+      {
         pregunta: "¿Cuánto tarda la producción?",
         respuesta:
-          "La captura en el lugar se hace en una sola visita. Después de eso, el armado del recorrido y la publicación del link tardan unos días — te confirmamos el plazo exacto cuando coordinamos según la cantidad de ambientes.",
+          "La captura en el lugar se hace en una sola visita. Después de eso, el armado del recorrido y la publicación del link tardan unos días: te confirmamos el plazo exacto cuando coordinamos, según la cantidad de ambientes.",
       },
       {
         pregunta: "¿Qué necesito preparar antes de la visita?",
@@ -244,18 +298,12 @@ export const content = {
       {
         pregunta: "¿El tour funciona en cualquier celular?",
         respuesta:
-          "Sí. No hace falta instalar nada — se abre directo desde el navegador, tanto en celular como en computadora.",
+          "Sí. No hace falta instalar nada: se abre directo desde el navegador, tanto en celular como en computadora.",
       },
       {
         pregunta: "¿Puedo pedir un tour para varios ambientes o sucursales?",
         respuesta:
           "Sí, se arma según la cantidad de ambientes o unidades que necesites. Contanos el caso por WhatsApp y te pasamos el presupuesto puntual.",
-      },
-      {
-        pregunta: "¿Cuánto cuesta?",
-        respuesta:
-          precioTour +
-          " Para superficies mayores o varias unidades, el valor depende de los metros: escribinos con el caso y te pasamos un presupuesto concreto, sin vueltas.",
       },
       {
         pregunta: "¿Cuánto cuesta el hosting?",
@@ -275,20 +323,23 @@ export const content = {
   },
 
   closing: {
-    kicker: "¿Lo probamos con un lugar tuyo?",
     title: "Arrancá",
     titleAccent: "con uno solo.",
-    body: "Contanos qué propiedad o local tenés en mente y te pasamos presupuesto y tiempos. Si querés, empezás por uno solo y ves el resultado antes de decidir el resto.",
+    body: "Contanos qué propiedad o local tenés en mente y te pasamos presupuesto y tiempos. Empezás por uno solo, ves el resultado y después decidís el resto.",
     stat: { value: 11, suffix: "+", label: "tours ya publicados" },
-    ctaPrimary: "Escribinos por WhatsApp",
+    ctaPrimary: "Pedir presupuesto por WhatsApp",
+    mensaje: "Hola! Vi la web de tours 360 y quiero arrancar con un lugar.",
+    celularAlt: "Tour de un departamento abierto en un celular, con el menú de ambientes, mapa y fotos",
   },
 
   footer: {
     tagline: "Tours virtuales, fotografía y CRM para inmobiliarias y comercios.",
+    lugar: "Mar del Plata, Buenos Aires",
+    email: "info@showtimeprop.com",
   },
 
   whatsappFloat: {
-    label: "WhatsApp",
-    mensaje: "Hola, quiero saber más sobre los tours virtuales.",
+    label: "Escribinos por WhatsApp",
+    mensaje: "Hola! Vi la web de tours 360 y tengo una consulta.",
   },
 };

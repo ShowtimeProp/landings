@@ -20,7 +20,8 @@ export function Marquee({ children, className, durationSeconds = 44, reverse = f
         }}
       >
         {children}
-        <div aria-hidden className="flex shrink-0">
+        {/* Copia sólo visual para el bucle: inert la saca del teclado y de los lectores. */}
+        <div aria-hidden inert className="marquee-clone flex shrink-0">
           {children}
         </div>
       </div>

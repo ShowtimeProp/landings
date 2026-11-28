@@ -9,11 +9,11 @@ export function ProblemSection() {
       <div className="mx-auto max-w-5xl px-5">
         <div data-reveal className="text-center">
           <h2
-            className="mx-auto max-w-2xl font-tours-sans font-semibold tracking-[-0.035em] text-white"
+            className="mx-auto max-w-2xl font-tours-sans font-semibold tracking-[-0.03em] text-white text-balance"
             style={{ fontSize: "clamp(28px, 4.6vw, 48px)", lineHeight: 1.1 }}
           >
             {problem.title}{" "}
-            <span className="font-tours-serif italic text-gold-gradient">{problem.titleAccent}</span>
+            <span className="font-tours-serif italic font-medium text-gold-gradient">{problem.titleAccent}</span>
           </h2>
           <p className="mx-auto mt-4 max-w-xl text-body">{problem.body}</p>
         </div>
