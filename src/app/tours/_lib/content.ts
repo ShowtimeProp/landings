@@ -90,7 +90,7 @@ export const content = {
     body: "Un tour virtual 360 deja que cualquiera entre al lugar desde el celular, a cualquier hora y desde cualquier ciudad. Los que después piden ir en persona van sabiendo lo que van a encontrar.",
     ctaPrimary: "Pedir presupuesto",
     ctaSecondary: "Probar un tour",
-    fondoNota: "De fondo: un tour real, publicado con ShowtimeProp.",
+    fondoNota: "Tour real de fondo: tocá un punto dorado para entrar.",
   },
 
   demo: {

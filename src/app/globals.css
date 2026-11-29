@@ -118,15 +118,59 @@ html:has(.tours-scope) {
   }
 }
 
-.tours-scope .hotspot {
+/* Punto de paso: un botón de 44 px centrado en el punto real, con su etiqueta al lado.
+   Sólo responde cuando se ve (HeroHotspots le pone data-on). */
+.tours-scope .hotspot-btn {
   position: absolute;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  place-items: center;
+  border: 0;
+  background: none;
+  padding: 0;
+  pointer-events: none;
+}
+
+.tours-scope .hotspot-btn[data-on] {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.tours-scope .hotspot {
   width: 14px;
   height: 14px;
-  margin: -7px 0 0 -7px;
   border-radius: 9999px;
   background: var(--color-gold);
   box-shadow: 0 0 0 0 rgba(245, 197, 24, 0.55);
   animation: tours-hotspot 2.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  transition: transform 160ms ease;
+}
+
+.tours-scope .hotspot-btn[data-on]:hover .hotspot {
+  transform: scale(1.3);
+}
+
+.tours-scope .hotspot-label {
+  position: absolute;
+  left: 36px;
+  top: 50%;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(245, 197, 24, 0.45);
+  background: rgba(10, 10, 11, 0.72);
+  padding: 2px 9px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  color: #fff;
+  transition: background-color 160ms ease;
+}
+
+.tours-scope .hotspot-btn[data-on]:hover .hotspot-label {
+  background: rgba(10, 10, 11, 0.9);
 }
 
 @keyframes tours-hotspot {
