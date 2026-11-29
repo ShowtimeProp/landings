@@ -23,18 +23,18 @@ export function DemoSection() {
   return (
     <section id="demo" className="relative scroll-mt-28 bg-ink py-16 sm:py-24">
       <div className="mx-auto max-w-5xl px-5">
-        <div data-reveal className="text-center">
+        <div className="text-center">
           <h2
             className="mx-auto max-w-2xl font-tours-sans font-semibold tracking-[-0.03em] text-white text-balance"
             style={{ fontSize: "clamp(28px, 4.6vw, 48px)", lineHeight: 1.1 }}
           >
             {content.demo.title}{" "}
-            <span className="font-tours-serif italic font-medium text-gold-gradient">{content.demo.titleAccent}</span>
+            <span className="font-tours-serif italic font-medium text-gold">{content.demo.titleAccent}</span>
           </h2>
           <p className="mx-auto mt-4 max-w-xl text-body">{content.demo.body}</p>
         </div>
 
-        <div className="relative mt-10 overflow-hidden rounded-card border border-hairline-2 bg-surface shadow-[0_30px_80px_-30px_rgba(245,197,24,0.35)]">
+        <div className="relative mt-10 overflow-hidden rounded-card border border-hairline-2 bg-surface shadow-[0_30px_60px_-30px_rgba(0,0,0,0.8)]">
           <div className="relative aspect-[4/3] w-full sm:aspect-[16/8]">
             {started ? (
               <>

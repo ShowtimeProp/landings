@@ -38,19 +38,19 @@ export function ExamplesMarquee() {
   return (
     <section id="clientes" className="relative scroll-mt-28 bg-ink py-16 sm:py-24">
       <div className="mx-auto max-w-5xl px-5">
-        <div data-reveal className="text-center">
+        <div className="text-center">
           <h2
             className="mx-auto max-w-2xl font-tours-sans font-semibold tracking-[-0.03em] text-white text-balance"
             style={{ fontSize: "clamp(28px, 4.6vw, 48px)", lineHeight: 1.1 }}
           >
             {clientes.title}{" "}
-            <span className="font-tours-serif italic font-medium text-gold-gradient">{clientes.titleAccent}</span>
+            <span className="font-tours-serif italic font-medium text-gold">{clientes.titleAccent}</span>
           </h2>
           <p className="mx-auto mt-4 max-w-xl text-body">{clientes.body}</p>
         </div>
       </div>
 
-      <div className="relative mt-12" data-reveal data-reveal-delay="120">
+      <div className="relative mt-12">
         <Marquee durationSeconds={50}>
           {showcaseClients.map((client) => {
             return (
@@ -79,8 +79,9 @@ export function ExamplesMarquee() {
                     <MapPin className="h-3 w-3" />
                     {client.lugar}
                   </p>
-                  <p className="mt-3 text-xs font-medium text-gold transition-colors group-hover:text-gold-hi">
-                    {client.tours.length > 1 ? clientes.ctaMultiple : clientes.ctaCategoria} →
+                  <p className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-gold transition-colors group-hover:text-gold-hi">
+                    {client.tours.length > 1 ? clientes.ctaMultiple : clientes.ctaCategoria}
+                    <ArrowRight className="h-3 w-3" />
                   </p>
                 </span>
               </button>
@@ -89,7 +90,7 @@ export function ExamplesMarquee() {
         </Marquee>
       </div>
 
-      <div data-reveal className="mx-auto mt-10 flex max-w-5xl flex-col items-center gap-3 px-5 text-center sm:flex-row sm:justify-center">
+      <div className="mx-auto mt-10 flex max-w-5xl flex-col items-center gap-3 px-5 text-center sm:flex-row sm:justify-center">
         <p className="text-sm text-body">{clientes.ctaTexto}</p>
         <GlassCta href="#presupuesto" tone="gold" icon={<ArrowRight className="h-4 w-4" />} className="!px-5 !py-3 !text-sm">
           {content.hero.ctaPrimary}

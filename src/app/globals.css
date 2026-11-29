@@ -46,49 +46,38 @@
   --font-tours-serif: var(--font-playfair), Georgia, serif;
 }
 
-/* Reveal on scroll — activado por RevealObserver (IntersectionObserver) */
-.tours-scope [data-reveal] {
+/* Entrada al hacer scroll. El contenido es visible por defecto: sólo se oculta cuando el script
+   en línea del layout marcó <html class="reveal-on"> (JS activo y sin movimiento reducido), y
+   RevealObserver lo muestra al entrar. Se usa en pocos bloques a propósito. */
+html.reveal-on .tours-scope [data-reveal]:not(.is-visible) {
   opacity: 0;
-  transform: translateY(24px);
-  transition:
-    opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1),
-    transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
-  transition-delay: var(--reveal-delay, 0ms);
+  transform: translateY(12px);
 }
 
-.tours-scope [data-reveal].is-visible {
-  opacity: 1;
-  transform: none;
+.tours-scope [data-reveal] {
+  transition:
+    opacity 0.42s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.42s cubic-bezier(0.16, 1, 0.3, 1);
+  transition-delay: var(--reveal-delay, 0ms);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .tours-scope [data-reveal] {
-    opacity: 1;
-    transform: none;
     transition: none;
   }
 }
 
-/* Glow dorado radial difuso */
-.tours-scope .gold-glow {
-  position: absolute;
-  border-radius: 9999px;
-  background: radial-gradient(circle, rgba(245, 197, 24, 0.38), transparent 70%);
-  filter: blur(70px);
-  mix-blend-mode: screen;
-  pointer-events: none;
+/* Los botones internos («Pedir presupuesto» → #presupuesto) bajan con un desplazamiento suave. */
+html:has(.tours-scope) {
+  /* Sin color propio, el lienzo raíz asomaba blanco durante el desplazamiento suave y el rebote. */
+  background-color: var(--color-ink);
+  scroll-behavior: smooth;
 }
 
-/* Acentos tipográficos */
-.tours-scope .text-gold-gradient {
-  background: linear-gradient(135deg, var(--color-gold-top), var(--color-gold-deep));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  /* La itálica sobresale de su caja: sin este margen el último glifo de cada línea se cortaba. */
-  padding-inline-end: 0.12em;
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
+@media (prefers-reduced-motion: reduce) {
+  html:has(.tours-scope) {
+    scroll-behavior: auto;
+  }
 }
 
 /* Selección y foco con los colores de la marca */
@@ -108,14 +97,15 @@
   height: 100%;
   width: max-content;
   animation: tours-pano var(--pano-duration, 140s) linear infinite;
-  /* Arranca con el living y el comedor a la vista (la tira empieza en el pasillo, que es oscuro). */
-  animation-delay: -62s;
+  /* Arranca con la cocina y el comedor a la vista y un punto de paso real en la franja libre
+     (la tira empieza en un pasillo oscuro). */
+  animation-delay: -53s;
   will-change: transform;
 }
 
 @media (min-width: 768px) {
   .tours-scope .pano-track {
-    animation-delay: -38s;
+    animation-delay: -25s;
   }
 }
 
@@ -149,7 +139,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tours-scope .pano-track,
+  /* Pausada y no `none`: así conserva el retraso y muestra el mismo cuadro de arranque. */
+  .tours-scope .pano-track {
+    animation-play-state: paused;
+  }
+
   .tours-scope .hotspot {
     animation: none;
   }
@@ -188,55 +182,6 @@
 .tours-scope input:focus-visible + .quote-chip {
   outline: 2px solid var(--color-gold);
   outline-offset: 3px;
-}
-
-.tours-scope .text-glimmer {
-  background: linear-gradient(
-    100deg,
-    var(--color-gold) 25%,
-    var(--color-gold-hi) 45%,
-    #fff8dd 50%,
-    var(--color-gold-hi) 55%,
-    var(--color-gold) 75%
-  );
-  background-size: 250% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: tours-glimmer 5s linear infinite;
-}
-
-.tours-scope .text-shimmer {
-  background: linear-gradient(
-    100deg,
-    #ffffff 30%,
-    rgba(255, 255, 255, 0.55) 45%,
-    #ffffff 50%,
-    rgba(255, 255, 255, 0.55) 55%,
-    #ffffff 70%
-  );
-  background-size: 250% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: tours-glimmer 6s linear infinite;
-}
-
-@keyframes tours-glimmer {
-  0% {
-    background-position: 200% 0;
-  }
-  100% {
-    background-position: -200% 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tours-scope .text-glimmer,
-  .tours-scope .text-shimmer {
-    animation: none;
-    background-position: 0 0;
-  }
 }
 
 /* Botones glass — variante neutra (translúcida) y --gold (glossy) */

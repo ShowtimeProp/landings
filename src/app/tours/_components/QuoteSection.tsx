@@ -33,20 +33,20 @@ export function QuoteSection() {
   return (
     <section id="presupuesto" className="relative scroll-mt-24 bg-ink py-16 sm:py-24">
       <div className="mx-auto max-w-5xl px-5">
-        <div data-reveal className="text-center">
+        <div className="text-center">
           <h2
             className="mx-auto max-w-2xl font-tours-sans font-semibold tracking-[-0.03em] text-white text-balance"
             style={{ fontSize: "clamp(28px, 4.6vw, 48px)", lineHeight: 1.1 }}
           >
-            {c.title} <span className="font-tours-serif italic font-medium text-gold-gradient">{c.titleAccent}</span>
+            {c.title} <span className="font-tours-serif italic font-medium text-gold">{c.titleAccent}</span>
           </h2>
           <p className="mx-auto mt-4 max-w-xl text-body">{c.body}</p>
         </div>
 
-        <div data-reveal className="mt-10 grid gap-5 lg:grid-cols-[1.2fr_1fr]">
+        <div className="mt-10 grid grid-cols-1 gap-5 lg:grid-cols-[1.2fr_1fr]">
           <form
             onSubmit={(e) => e.preventDefault()}
-            className="space-y-8 rounded-card border border-hairline-2 bg-surface p-6 sm:p-8"
+            className="min-w-0 space-y-8 rounded-card border border-hairline-2 bg-surface p-6 sm:p-8"
           >
             <fieldset>
               <legend className="font-tours-sans text-[15px] font-semibold text-white">{c.tipoLabel}</legend>
@@ -87,12 +87,19 @@ export function QuoteSection() {
             </fieldset>
 
             <label className="flex cursor-pointer items-start gap-3 rounded-btn border border-hairline-2 bg-ink/60 p-4 transition-colors hover:border-gold/45">
-              <input
-                type="checkbox"
-                checked={aereo}
-                onChange={(e) => setAereo(e.target.checked)}
-                className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-gold"
-              />
+              <span className="relative mt-0.5 flex h-5 w-5 shrink-0">
+                <input
+                  type="checkbox"
+                  checked={aereo}
+                  onChange={(e) => setAereo(e.target.checked)}
+                  className="peer h-5 w-5 cursor-pointer appearance-none rounded-md border border-white/30 bg-ink transition-colors checked:border-gold checked:bg-gold"
+                />
+                <Check
+                  aria-hidden
+                  strokeWidth={3}
+                  className="pointer-events-none absolute inset-0 m-auto h-3.5 w-3.5 text-ink opacity-0 peer-checked:opacity-100"
+                />
+              </span>
               <span>
                 <span className="block font-tours-sans text-[15px] font-semibold text-white">{c.aereoLabel}</span>
                 <span className="mt-1 block text-sm leading-relaxed text-body">{c.aereoAyuda}</span>
@@ -100,7 +107,7 @@ export function QuoteSection() {
             </label>
           </form>
 
-          <div className="flex flex-col rounded-card border border-gold/40 bg-surface p-6 shadow-[0_30px_70px_-35px_rgba(245,197,24,0.45)] sm:p-8">
+          <div className="flex min-w-0 flex-col rounded-card border border-gold/40 bg-surface p-6 sm:p-8">
             <div aria-live="polite" className="min-h-[7.5rem]">
               {publicado ? (
                 <>
@@ -117,7 +124,7 @@ export function QuoteSection() {
                 </>
               ) : (
                 <>
-                  <p className="font-tours-serif text-[40px] font-medium italic leading-tight text-gold-gradient">
+                  <p className="font-tours-serif text-[40px] font-medium italic leading-tight text-gold">
                     {c.aCotizar}
                   </p>
                   <p className="mt-3 text-sm leading-relaxed text-body">{c.aCotizarTexto}</p>
@@ -140,7 +147,7 @@ export function QuoteSection() {
                 href={href}
                 tone="gold"
                 icon={<WhatsAppIcon className="h-[18px] w-[18px]" />}
-                className="w-full !px-5"
+                className="w-full !px-4 max-sm:!text-sm"
               >
                 {c.cta}
               </GlassCta>

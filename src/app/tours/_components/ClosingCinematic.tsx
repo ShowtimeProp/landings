@@ -31,20 +31,15 @@ export function ClosingCinematic() {
   }
 
   return (
-    <section className="relative overflow-hidden bg-ink py-16 sm:py-24">
-      <div className="gold-glow left-1/2 top-1/2 h-[380px] w-[380px] -translate-x-1/2 -translate-y-1/2 opacity-60" />
-
-      <div
-        data-reveal
-        className="relative mx-auto grid w-full max-w-5xl items-center gap-10 overflow-hidden rounded-card border border-hairline-2 bg-surface/80 px-6 py-10 backdrop-blur-sm sm:px-10 sm:py-12 lg:grid-cols-[1.15fr_0.85fr] lg:gap-8"
-      >
+    <section className="relative overflow-hidden bg-ink px-5 py-16 sm:py-24">
+      <div className="relative mx-auto grid w-full max-w-5xl items-center gap-10 overflow-hidden rounded-card border border-hairline-2 bg-surface px-6 py-10 sm:px-10 sm:py-12 lg:grid-cols-[1.15fr_0.85fr] lg:gap-8">
         <div>
           <h2
             className="font-tours-sans font-semibold tracking-[-0.03em] text-white text-balance"
             style={{ fontSize: "clamp(30px, 5vw, 52px)", lineHeight: 1.08 }}
           >
             {content.closing.title}{" "}
-            <span className="font-tours-serif italic font-medium text-gold-gradient">{content.closing.titleAccent}</span>
+            <span className="font-tours-serif italic font-medium text-gold">{content.closing.titleAccent}</span>
           </h2>
           <p className="mt-5 max-w-md text-body">{content.closing.body}</p>
 
@@ -77,6 +72,7 @@ export function ClosingCinematic() {
               href={waLink(content.closing.mensaje)}
               tone="gold"
               icon={<WhatsAppIcon className="h-[18px] w-[18px]" />}
+              className="max-sm:!px-4 max-sm:!text-sm"
             >
               {content.closing.ctaPrimary}
             </GlassCta>
@@ -95,17 +91,21 @@ export function ClosingCinematic() {
             className="relative h-[340px] w-[160px] rounded-[2.25rem] border-[5px] border-[#2a2a30] bg-ink shadow-[0_30px_60px_-20px_rgba(0,0,0,0.7)] transition-transform duration-200 ease-out sm:h-[420px] sm:w-[198px]"
             style={{ transformStyle: "preserve-3d" }}
           >
-            <div className="relative h-full w-full overflow-hidden rounded-[1.85rem]">
+            {/* Barra de estado con la isla arriba y el tour debajo, como en un teléfono real:
+                así la isla no tapa el título del tour. */}
+            <div className="flex h-full w-full flex-col overflow-hidden rounded-[1.85rem] bg-ink">
+              <span className="flex h-7 shrink-0 items-center justify-center">
+                <span className="h-[14px] w-14 rounded-full bg-[#1c1c20]" />
+              </span>
               <img
                 src="/tours-media/celular-palacio-cosmos.webp"
                 alt={content.closing.celularAlt}
                 width={420}
-                height={909}
+                height={910}
                 loading="lazy"
                 decoding="async"
-                className="h-full w-full object-cover object-top"
+                className="min-h-0 w-full flex-1 object-cover object-top"
               />
-              <span className="absolute left-1/2 top-2 h-[18px] w-16 -translate-x-1/2 rounded-full bg-ink" />
             </div>
           </div>
         </div>

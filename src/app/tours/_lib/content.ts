@@ -129,27 +129,20 @@ export const content = {
   },
 
   prueba: {
-    title: "No es un adorno.",
-    titleAccent: "Cambia quién te escribe.",
+    title: "Lo que muestra la industria",
     body: "No son resultados de un cliente nuestro: son referencias del rubro. Sirven para ver por qué un recorrido rinde más que un puñado de fotos.",
     items: [
       {
-        valor: "40%",
-        titulo: "menos visitas que no rinden",
-        texto:
-          "Quien recorre primero descarta el lugar sin pedirte la llave. En la industria se estima cerca de un 40% menos de visitas que no llegan a nada.",
+        destacado: "Cerca de un 40% menos de visitas que no llegan a nada.",
+        texto: "Quien recorre primero descarta el lugar sin pedirte la llave.",
       },
       {
-        valor: "2×",
-        titulo: "el interés del aviso",
-        texto:
-          "Una publicación con tour puede duplicar el interés frente a otra que solo muestra fotos sueltas.",
+        destacado: "Hasta el doble de interés en el aviso.",
+        texto: "Una publicación con tour puede duplicar el interés frente a otra que solo muestra fotos sueltas.",
       },
       {
-        valor: "67%",
-        titulo: "prefiere el aviso con tour",
-        texto:
-          "En una encuesta, la mayoría eligió las publicaciones donde se puede ver el lugar antes de coordinar la visita.",
+        destacado: "El 67% prefiere el aviso con tour.",
+        texto: "En una encuesta, la mayoría eligió las publicaciones donde se puede ver el lugar antes de coordinar la visita.",
       },
     ],
     fuentes:
@@ -170,11 +163,6 @@ export const content = {
     title: "Un link.",
     titleAccent: "Eso es todo lo que necesitás compartir.",
     body: "Nada de instalar apps ni pedir turno para una videollamada. El interesado toca el link y ya está adentro, moviéndose por su cuenta.",
-    points: [
-      "Se abre en cualquier celular o computadora",
-      "Se pasa de un ambiente a otro tocando los puntos de paso",
-      "Queda alojado con nosotros, con un link que no cambia",
-    ],
     capturaUrl: "tours.showtimeprop.com/comercios/gym/fortaleza-fit",
     capturaPie: "Fortaleza Fit, Mar de Cobo. Tocá la imagen para recorrerlo.",
   },
@@ -200,8 +188,6 @@ export const content = {
   },
 
   features: {
-    title: "Lo que incluye",
-    titleAccent: "y lo que no.",
     incluye: {
       label: "Incluye",
       items: [
@@ -240,26 +226,24 @@ export const content = {
   },
 
   proceso: {
-    title: "Tres pasos,",
-    titleAccent: "sin vueltas.",
     pasos: [
       {
         n: "01",
         titulo: "Coordinamos la producción",
         texto:
-          "Vamos al lugar y capturamos los ambientes en 360. Una visita, sin que tengas que preparar nada más que el acceso.",
+          "Vamos al lugar y capturamos en 360 los ambientes que definas, en una sola visita. No hace falta que prepares nada más que el acceso.",
       },
       {
         n: "02",
         titulo: "Armamos el recorrido",
         texto:
-          "Unimos los ambientes en un recorrido navegable, con los puntos de paso donde tienen sentido.",
+          "Unimos las capturas con puntos de paso donde tienen sentido, para que se entienda la circulación real del lugar.",
       },
       {
         n: "03",
         titulo: "Te damos el link",
         texto:
-          "Queda alojado y listo para pegar en el portal, en tu ficha, en WhatsApp o en el cartel. No necesitás instalar nada.",
+          `Queda alojado con nosotros, con un link fijo para el portal, tu ficha, WhatsApp o el cartel. Se abre en cualquier celular o computadora, sin instalar nada. Los primeros ${pricing.hosting.mesesSinCargo} meses de hosting van sin cargo.`,
       },
     ],
   },

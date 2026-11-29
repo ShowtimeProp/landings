@@ -6,13 +6,10 @@ import { content } from "./_lib/content";
 import { Navbar } from "./_components/Navbar";
 import { Hero } from "./_components/Hero";
 import { DemoSection } from "./_components/DemoSection";
-import { ProblemSection } from "./_components/ProblemSection";
-import { ProofSection } from "./_components/ProofSection";
-import { CreamSection } from "./_components/CreamSection";
-import { FeaturesSection } from "./_components/FeaturesSection";
 import { ExamplesMarquee } from "./_components/ExamplesMarquee";
 import { QuoteSection } from "./_components/QuoteSection";
-import { ProcessSection } from "./_components/ProcessSection";
+import { HowItWorksSection } from "./_components/HowItWorksSection";
+import { ProblemSection } from "./_components/ProblemSection";
 import { FAQSection } from "./_components/FAQSection";
 import { ClosingCinematic } from "./_components/ClosingCinematic";
 import { Footer } from "./_components/Footer";
@@ -47,11 +44,8 @@ export default function ToursPage() {
       <DemoSection />
       <ExamplesMarquee />
       <QuoteSection />
-      <FeaturesSection />
-      <ProcessSection />
-      <CreamSection />
+      <HowItWorksSection />
       <ProblemSection />
-      <ProofSection />
       <FAQSection />
       <ClosingCinematic />
       <Footer />
