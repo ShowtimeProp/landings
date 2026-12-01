@@ -7,19 +7,16 @@ export function FAQSection() {
   return (
     <section id="preguntas" className="relative scroll-mt-28 bg-ink py-16 sm:py-24">
       <div className="mx-auto max-w-3xl px-5">
-        <div data-reveal className="text-center">
-          <p className="font-tours-sans text-xs font-semibold uppercase tracking-[0.2em] text-gold">
-            {faq.kicker}
-          </p>
+        <div className="text-center">
           <h2
-            className="mx-auto mt-4 max-w-xl font-tours-sans font-semibold tracking-[-0.035em] text-white"
+            className="mx-auto max-w-xl font-tours-sans font-semibold tracking-[-0.03em] text-white text-balance"
             style={{ fontSize: "clamp(28px, 4.6vw, 44px)", lineHeight: 1.1 }}
           >
-            {faq.title} <span className="font-tours-serif italic text-gold-gradient">{faq.titleAccent}</span>
+            {faq.title} <span className="font-tours-serif italic font-medium text-gold">{faq.titleAccent}</span>
           </h2>
         </div>
 
-        <div data-reveal data-reveal-delay="120" className="mt-10">
+        <div className="mt-10">
           <Accordion items={faq.items} />
         </div>
       </div>

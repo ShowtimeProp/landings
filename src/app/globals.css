@@ -36,99 +36,196 @@
   --radius-btn: 0.875rem;
   --radius-card: 1.5rem;
   --radius-pill: 9999px;
+}
 
+/* Las fuentes van en `@theme inline`: --font-schibsted y --font-playfair las define next/font
+   recién en el div .tours-scope (tours/layout.tsx). Con `@theme` común la variable se resolvía
+   en :root, donde no existen, y la página caía a la fuente del sistema. */
+@theme inline {
   --font-tours-sans: var(--font-schibsted), ui-sans-serif, system-ui, sans-serif;
   --font-tours-serif: var(--font-playfair), Georgia, serif;
 }
 
-/* Reveal on scroll — activado por RevealObserver (IntersectionObserver) */
-.tours-scope [data-reveal] {
+/* Entrada al hacer scroll. El contenido es visible por defecto: sólo se oculta cuando el script
+   en línea del layout marcó <html class="reveal-on"> (JS activo y sin movimiento reducido), y
+   RevealObserver lo muestra al entrar. Se usa en pocos bloques a propósito. */
+html.reveal-on .tours-scope [data-reveal]:not(.is-visible) {
   opacity: 0;
-  transform: translateY(24px);
-  transition:
-    opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1),
-    transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
-  transition-delay: var(--reveal-delay, 0ms);
+  transform: translateY(12px);
 }
 
-.tours-scope [data-reveal].is-visible {
-  opacity: 1;
-  transform: none;
+.tours-scope [data-reveal] {
+  transition:
+    opacity 0.42s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.42s cubic-bezier(0.16, 1, 0.3, 1);
+  transition-delay: var(--reveal-delay, 0ms);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .tours-scope [data-reveal] {
-    opacity: 1;
-    transform: none;
     transition: none;
   }
 }
 
-/* Glow dorado radial difuso */
-.tours-scope .gold-glow {
+/* Los botones internos («Pedir presupuesto» → #presupuesto) bajan con un desplazamiento suave. */
+html:has(.tours-scope) {
+  /* Sin color propio, el lienzo raíz asomaba blanco durante el desplazamiento suave y el rebote. */
+  background-color: var(--color-ink);
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:has(.tours-scope) {
+    scroll-behavior: auto;
+  }
+}
+
+/* Selección y foco con los colores de la marca */
+.tours-scope ::selection {
+  background: rgba(245, 197, 24, 0.85);
+  color: var(--color-ink);
+}
+
+.tours-scope :focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 3px;
+}
+
+/* Portada: panorámica 360 real que gira sola (dos copias de la tira, en bucle). */
+.tours-scope .pano-track {
+  display: flex;
+  height: 100%;
+  width: max-content;
+  animation: tours-pano var(--pano-duration, 140s) linear infinite;
+  /* Arranca con la cocina y el comedor a la vista y un punto de paso real en la franja libre
+     (la tira empieza en un pasillo oscuro). */
+  animation-delay: -53s;
+  will-change: transform;
+}
+
+@media (min-width: 768px) {
+  .tours-scope .pano-track {
+    animation-delay: -25s;
+  }
+}
+
+@keyframes tours-pano {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+/* Punto de paso: un botón de 44 px centrado en el punto real, con su etiqueta al lado.
+   Sólo responde cuando se ve (HeroHotspots le pone data-on). */
+.tours-scope .hotspot-btn {
   position: absolute;
-  border-radius: 9999px;
-  background: radial-gradient(circle, rgba(245, 197, 24, 0.38), transparent 70%);
-  filter: blur(70px);
-  mix-blend-mode: screen;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  place-items: center;
+  border: 0;
+  background: none;
+  padding: 0;
   pointer-events: none;
 }
 
-/* Acentos tipográficos */
-.tours-scope .text-gold-gradient {
-  background: linear-gradient(135deg, var(--color-gold-top), var(--color-gold-deep));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+.tours-scope .hotspot-btn[data-on] {
+  pointer-events: auto;
+  cursor: pointer;
 }
 
-.tours-scope .text-glimmer {
-  background: linear-gradient(
-    100deg,
-    var(--color-gold) 25%,
-    var(--color-gold-hi) 45%,
-    #fff8dd 50%,
-    var(--color-gold-hi) 55%,
-    var(--color-gold) 75%
-  );
-  background-size: 250% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: tours-glimmer 5s linear infinite;
+.tours-scope .hotspot {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: var(--color-gold);
+  box-shadow: 0 0 0 0 rgba(245, 197, 24, 0.55);
+  animation: tours-hotspot 2.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  transition: transform 160ms ease;
 }
 
-.tours-scope .text-shimmer {
-  background: linear-gradient(
-    100deg,
-    #ffffff 30%,
-    rgba(255, 255, 255, 0.55) 45%,
-    #ffffff 50%,
-    rgba(255, 255, 255, 0.55) 55%,
-    #ffffff 70%
-  );
-  background-size: 250% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: tours-glimmer 6s linear infinite;
+.tours-scope .hotspot-btn[data-on]:hover .hotspot {
+  transform: scale(1.3);
 }
 
-@keyframes tours-glimmer {
+.tours-scope .hotspot-label {
+  position: absolute;
+  left: 36px;
+  top: 50%;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(245, 197, 24, 0.45);
+  background: rgba(10, 10, 11, 0.72);
+  padding: 2px 9px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  color: #fff;
+  transition: background-color 160ms ease;
+}
+
+.tours-scope .hotspot-btn[data-on]:hover .hotspot-label {
+  background: rgba(10, 10, 11, 0.9);
+}
+
+@keyframes tours-hotspot {
   0% {
-    background-position: 200% 0;
+    box-shadow: 0 0 0 0 rgba(245, 197, 24, 0.55);
   }
   100% {
-    background-position: -200% 0;
+    box-shadow: 0 0 0 14px rgba(245, 197, 24, 0);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tours-scope .text-glimmer,
-  .tours-scope .text-shimmer {
-    animation: none;
-    background-position: 0 0;
+  /* Pausada y no `none`: así conserva el retraso y muestra el mismo cuadro de arranque. */
+  .tours-scope .pano-track {
+    animation-play-state: paused;
   }
+
+  .tours-scope .hotspot {
+    animation: none;
+  }
+}
+
+/* Cotizador: chips de opción sobre radios nativos */
+.tours-scope .quote-chip {
+  display: inline-flex;
+  min-height: 44px;
+  cursor: pointer;
+  align-items: center;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-hairline-2);
+  background: rgba(10, 10, 11, 0.6);
+  padding: 0.55rem 1.05rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-body);
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    color 160ms ease;
+}
+
+.tours-scope .quote-chip:hover {
+  border-color: rgba(245, 197, 24, 0.45);
+  color: #fff;
+}
+
+.tours-scope input:checked + .quote-chip {
+  border-color: var(--color-gold);
+  background: rgba(245, 197, 24, 0.14);
+  color: #fff;
+}
+
+.tours-scope input:focus-visible + .quote-chip {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 3px;
 }
 
 /* Botones glass — variante neutra (translúcida) y --gold (glossy) */
@@ -211,7 +308,9 @@
   animation: tours-marquee var(--marquee-duration, 44s) linear infinite;
 }
 
-.tours-scope .marquee-track:hover {
+.tours-scope .marquee-track:hover,
+.tours-scope .marquee-track:active,
+.tours-scope .marquee-track:focus-within {
   animation-play-state: paused;
 }
 
@@ -224,43 +323,20 @@
   }
 }
 
+/* Sin animación, el carrusel se recorre deslizando (si no, sólo se veían 1 o 2 tarjetas). */
 @media (prefers-reduced-motion: reduce) {
+  .tours-scope .marquee-mask {
+    overflow-x: auto;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
   .tours-scope .marquee-track {
     animation: none;
   }
-}
 
-/* Flip card 3D */
-.tours-scope .flip-card {
-  perspective: 1400px;
-}
-
-.tours-scope .flip-card-inner {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
-  transform-style: preserve-3d;
-}
-
-.tours-scope .flip-card.is-flipped .flip-card-inner {
-  transform: rotateY(180deg);
-}
-
-.tours-scope .flip-card-face {
-  position: absolute;
-  inset: 0;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-}
-
-.tours-scope .flip-card-face--back {
-  transform: rotateY(180deg);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tours-scope .flip-card-inner {
-    transition: none;
+  .tours-scope .marquee-clone {
+    display: none;
   }
 }
 
