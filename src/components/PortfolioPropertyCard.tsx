@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useBrokenImages, useCollapseBrokenCard, usePhotoReport } from '@/lib/use-broken-images';
 import Link from 'next/link';
 import LeadPortalAuthClient from '@/components/LeadPortalAuthClient';
 
@@ -206,12 +207,13 @@ export default function PortfolioPropertyCard({
   }
   const favoriteQuery = Object.fromEntries(favoriteParams.entries());
 
-  const imageList = useMemo(() => {
+  const sourceImages = useMemo(() => {
     return (item.images || [])
       .map(getImageUrl)
-      .filter((url): url is string => Boolean(url))
-      .map(cloudinaryCard);
+      .filter((url): url is string => Boolean(url));
   }, [item.images]);
+  const { images: imageList, allBroken, imageProps } = useBrokenImages(sourceImages);
+  usePhotoReport(tenantSlug, item.id, allBroken);
 
   const [imageIndex, setImageIndex] = useState(0);
   const [showFavoriteAuth, setShowFavoriteAuth] = useState(false);
@@ -221,6 +223,8 @@ export default function PortfolioPropertyCard({
   const hasManyImages = imageList.length > 1;
   const tourUrl = (item.tour_virtual_url || '').trim();
   const hasTourPreview = Boolean(tourUrl);
+  const cardRef = useRef<HTMLElement>(null);
+  useCollapseBrokenCard(cardRef, !hasTourPreview && imageList.length === 0);
 
   useEffect(() => {
     let cancelled = false;
@@ -352,6 +356,7 @@ export default function PortfolioPropertyCard({
 
   return (
     <article
+      ref={cardRef}
       data-portfolio-card-id={item.id}
       className={`group relative cursor-pointer overflow-hidden rounded-2xl border transition duration-300 hover:-translate-y-1.5 ${cardClass}`}
     >
@@ -372,7 +377,9 @@ export default function PortfolioPropertyCard({
         ) : currentImage ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={currentImage}
+            key={currentImage}
+            {...imageProps(currentImage)}
+            src={cloudinaryCard(currentImage)}
             alt={item.name}
             referrerPolicy="no-referrer"
             className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]"
@@ -389,7 +396,7 @@ export default function PortfolioPropertyCard({
               type="button"
               aria-label="Imagen anterior"
               onClick={handlePrev}
-              className={`absolute left-2 top-1/2 z-20 -translate-y-1/2 rounded-full border p-2 backdrop-blur-sm transition ${navButtonClass}`}
+              className={`absolute left-2 top-1/2 z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border backdrop-blur-sm transition focus-visible:outline-2 focus-visible:outline-offset-2 ${navButtonClass}`}
             >
               <svg viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4">
                 <path
@@ -403,7 +410,7 @@ export default function PortfolioPropertyCard({
               type="button"
               aria-label="Imagen siguiente"
               onClick={handleNext}
-              className={`absolute right-2 top-1/2 z-20 -translate-y-1/2 rounded-full border p-2 backdrop-blur-sm transition ${navButtonClass}`}
+              className={`absolute right-2 top-1/2 z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border backdrop-blur-sm transition focus-visible:outline-2 focus-visible:outline-offset-2 ${navButtonClass}`}
             >
               <svg viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4">
                 <path

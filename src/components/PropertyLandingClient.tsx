@@ -3,7 +3,8 @@
 import GuestReviews from '@/components/GuestReviews';
 import RentalBookingWidget from '@/components/RentalBookingWidget';
 import type { PublicPropertyFeatures } from '@/lib/data/public-api';
-import { Fragment, useState, useEffect } from 'react';
+import { Fragment, useState, useEffect, useRef, useSyncExternalStore } from 'react';
+import { useBrokenImages, usePhotoReport } from '@/lib/use-broken-images';
 import { cleanDescription } from '@/lib/text';
 import { buildPropertyQuestions, formatDeliveryDate } from '@/lib/seo/property-questions';
 import { createElement } from 'react';
@@ -13,7 +14,7 @@ import LeadPortalAuthLauncher from '@/components/LeadPortalAuthLauncher';
 import ShareRail from '@/components/ShareRail';
 import PropertyBrochureModal from '@/components/PropertyBrochureModal';
 import { GlassButton } from '@/components/ui/glass-button';
-import { Mail, MessageCircle } from 'lucide-react';
+import { ImageOff, Mail, MessageCircle } from 'lucide-react';
 import PortfolioMapLoader from '@/components/PortfolioMapLoader';
 import { TenantSocialLinks } from '@/components/social-links';
 import {
@@ -187,6 +188,9 @@ function buildAddressLine(address?: Record<string, unknown> | null): string {
 }
 
 type ThemeMode = 'light' | 'soft' | 'dark';
+const subscribeHydration = () => () => {};
+const hydratedSnapshot = () => true;
+const serverHydratedSnapshot = () => false;
 
 function normalizeThemeMode(raw: string | null | undefined): ThemeMode {
   const value = String(raw || '').trim().toLowerCase();
@@ -218,7 +222,11 @@ export function PropertyLandingClient({
   property: Property;
   whatsappUrl: string;
 }) {
-  const [themeMode, setThemeMode] = useState<ThemeMode>(() => getInitialThemeMode());
+  const [preferredTheme, setThemeMode] = useState<ThemeMode>(() => getInitialThemeMode());
+  // El HTML del servidor usa oscuro; aplicar la preferencia después de hidratar
+  // evita atributos mezclados cuando aparece el estado sin fotos.
+  const hydrated = useSyncExternalStore(subscribeHydration, hydratedSnapshot, serverHydratedSnapshot);
+  const themeMode = hydrated ? preferredTheme : 'dark';
   const [galleryIndex, setGalleryIndex] = useState<number | null>(null);
   const [revealedSections, setRevealedSections] = useState<Record<string, boolean>>({});
   const [showFavoriteAuth, setShowFavoriteAuth] = useState(false);
@@ -326,9 +334,9 @@ export function PropertyLandingClient({
   useEffect(() => {
     if (!tenant.id || !property.id) return;
     const eventKey = `sp-property-view:${tenant.id}:${property.id}:${campaignIdentityKey(campaign)}`;
-    if (typeof window !== 'undefined' && window.sessionStorage.getItem(eventKey) === '1') {
-      return;
-    }
+    try {
+      if (window.sessionStorage.getItem(eventKey) === '1') return;
+    } catch { /* Storage bloqueado no debe interrumpir la ficha. */ }
     const vid = (() => {
       try {
         let v = localStorage.getItem('sp-visitor-id');
@@ -355,9 +363,9 @@ export function PropertyLandingClient({
         ...campaign,
       }),
     }).catch(() => {});
-    if (typeof window !== 'undefined') {
+    try {
       window.sessionStorage.setItem(eventKey, '1');
-    }
+    } catch { /* La marca de visita es auxiliar. */ }
   }, [tenant.id, property.id, campaign]);
 
   const trackWhatsappClick = () => {
@@ -430,9 +438,14 @@ export function PropertyLandingClient({
   const shouldRenderLandingWidget =
     widgetMode === 'landing_only' || (widgetMode === 'auto' && !hasTourVirtual);
 
-  const images = (property.images || [])
+  const sourceImages = (property.images || [])
     .map(getImageUrl)
     .filter(Boolean) as string[];
+  const { images, allBroken, imageProps } = useBrokenImages(sourceImages);
+  usePhotoReport(tenant.slug, property.id, allBroken);
+  const safeGalleryIndex = galleryIndex === null ? 0 : Math.min(galleryIndex, Math.max(images.length - 1, 0));
+  const galleryOpen = galleryIndex !== null && images.length > 0;
+  const galleryRef = useRef<HTMLDivElement>(null);
   const featuredImage = images[0] || null;
   const sideImages = images.slice(1, 3).map((url, offset) => ({ url, index: offset + 1 }));
   const remainingGalleryImages = images.slice(3).map((url, offset) => ({ url, index: offset + 3 }));
@@ -551,6 +564,27 @@ export function PropertyLandingClient({
   const galleryCount = images.length;
 
   useEffect(() => {
+    if (!galleryOpen) return;
+    const previous = document.activeElement as HTMLElement | null;
+    const dialog = galleryRef.current;
+    dialog?.querySelector<HTMLButtonElement>('button')?.focus();
+    const trapFocus = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab' || !dialog) return;
+      const buttons = Array.from(dialog.querySelectorAll<HTMLButtonElement>('button'));
+      const first = buttons[0];
+      const last = buttons[buttons.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+    };
+    document.addEventListener('keydown', trapFocus);
+    return () => {
+      document.removeEventListener('keydown', trapFocus);
+      if (previous?.isConnected) previous.focus();
+      else document.querySelector<HTMLAnchorElement>('#photos-unavailable-contact')?.focus();
+    };
+  }, [galleryOpen]);
+
+  useEffect(() => {
     if (!vcardUrl) {
       return;
     }
@@ -581,7 +615,7 @@ export function PropertyLandingClient({
     if (galleryCount <= 1 || galleryIndex === null) return;
     setGalleryIndex((prev) => {
       if (prev === null) return null;
-      return (prev - 1 + galleryCount) % galleryCount;
+      return (Math.min(prev, galleryCount - 1) - 1 + galleryCount) % galleryCount;
     });
   };
 
@@ -589,7 +623,7 @@ export function PropertyLandingClient({
     if (galleryCount <= 1 || galleryIndex === null) return;
     setGalleryIndex((prev) => {
       if (prev === null) return null;
-      return (prev + 1) % galleryCount;
+      return (Math.min(prev, galleryCount - 1) + 1) % galleryCount;
     });
   };
 
@@ -600,13 +634,13 @@ export function PropertyLandingClient({
       if (e.key === 'ArrowLeft' && galleryCount > 1) {
         setGalleryIndex((prev) => {
           if (prev === null) return null;
-          return (prev - 1 + galleryCount) % galleryCount;
+          return (Math.min(prev, galleryCount - 1) - 1 + galleryCount) % galleryCount;
         });
       }
       if (e.key === 'ArrowRight' && galleryCount > 1) {
         setGalleryIndex((prev) => {
           if (prev === null) return null;
-          return (prev + 1) % galleryCount;
+          return (Math.min(prev, galleryCount - 1) + 1) % galleryCount;
         });
       }
     };
@@ -831,6 +865,8 @@ export function PropertyLandingClient({
         ) : images.length > 0 ? (
           <section className="relative min-h-[78svh] w-full overflow-hidden sm:min-h-[calc(100svh-3.5rem)]">
             <img
+              key={images[0]}
+              {...imageProps(images[0])}
               src={cloudinaryLarge(images[0])}
               alt={property.name}
               referrerPolicy="no-referrer"
@@ -838,7 +874,20 @@ export function PropertyLandingClient({
             />
             <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-black/45" />
           </section>
-        ) : null}
+        ) : (
+          <section aria-labelledby="photos-unavailable" aria-live="polite" className={`flex min-h-80 items-center justify-center px-6 pb-12 pt-24 text-center sm:min-h-96 sm:py-12 ${isLight ? 'bg-zinc-100 text-zinc-950' : 'bg-zinc-900 text-zinc-100'}`}>
+            <div className="max-w-lg space-y-5">
+              <ImageOff aria-hidden="true" className={`mx-auto h-10 w-10 ${isLight ? 'text-zinc-600' : 'text-zinc-300'}`} />
+              <h2 id="photos-unavailable" className="text-2xl font-semibold leading-tight sm:text-3xl">Fotos no disponibles por el momento</h2>
+              <p className={isLight ? 'text-zinc-600' : 'text-zinc-300'}>Podés consultar a {businessName} por esta propiedad.</p>
+              <a id="photos-unavailable-contact" href={trackedWhatsappUrl || '#contact'} onClick={trackedWhatsappUrl ? trackWhatsappClick : undefined}
+                target={trackedWhatsappUrl ? '_blank' : undefined} rel={trackedWhatsappUrl ? 'noopener noreferrer' : undefined}
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-cyan-300 px-5 py-3 font-semibold text-zinc-950 transition-colors hover:bg-cyan-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cyan-600">
+                <MessageCircle aria-hidden="true" className="h-5 w-5" />Consultar por esta propiedad
+              </a>
+            </div>
+          </section>
+        )}
 
         {heroHasMedia && (
           <div className="pointer-events-none relative z-10 -mt-24 flex justify-center px-4 sm:px-6">
@@ -1068,6 +1117,7 @@ export function PropertyLandingClient({
                     className="group aspect-[4/3] overflow-hidden rounded-xl border border-transparent shadow-sm transition duration-300 hover:-translate-y-0.5 hover:border-zinc-300 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:hover:border-zinc-700 lg:aspect-auto lg:min-h-[26rem]"
                   >
                     <img
+                      {...imageProps(featuredImage)}
                       src={cloudinaryLarge(featuredImage)}
                       alt="Foto 1"
                       referrerPolicy="no-referrer"
@@ -1084,6 +1134,7 @@ export function PropertyLandingClient({
                           className="group aspect-[4/3] overflow-hidden rounded-xl border border-transparent shadow-sm transition duration-300 hover:-translate-y-0.5 hover:border-zinc-300 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:hover:border-zinc-700"
                         >
                           <img
+                            {...imageProps(url)}
                             src={cloudinaryLarge(url)}
                             alt={`Foto ${index + 1}`}
                             referrerPolicy="no-referrer"
@@ -1106,6 +1157,7 @@ export function PropertyLandingClient({
                       className="group aspect-[4/3] overflow-hidden rounded-xl border border-transparent shadow-sm transition duration-300 hover:-translate-y-0.5 hover:border-zinc-300 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:hover:border-zinc-700"
                     >
                       <img
+                        {...imageProps(url)}
                         src={cloudinaryThumb(url)}
                         alt={`Foto ${index + 1}`}
                         referrerPolicy="no-referrer"
@@ -1119,25 +1171,30 @@ export function PropertyLandingClient({
           </section>
         )}
 
-        {galleryIndex !== null && (
+        {galleryOpen && (
           <div
+            ref={galleryRef}
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4"
             onClick={() => setGalleryIndex(null)}
-            role="button"
-            tabIndex={0}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Galería de fotos"
           >
             <button
               type="button"
+              aria-label="Cerrar galería"
               onClick={() => setGalleryIndex(null)}
-              className="absolute right-4 top-4 rounded-full bg-white/10 p-2 text-white hover:bg-white/20"
+              className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-offset-2"
             >
               <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
               </svg>
             </button>
             <img
-              src={cloudinaryLarge(images[galleryIndex])}
-              alt={`Foto ${galleryIndex + 1}`}
+              key={images[safeGalleryIndex]}
+              {...imageProps(images[safeGalleryIndex])}
+              src={cloudinaryLarge(images[safeGalleryIndex])}
+              alt={`Foto ${safeGalleryIndex + 1}`}
               referrerPolicy="no-referrer"
               className="max-h-[90vh] max-w-full object-contain"
               onClick={(e) => e.stopPropagation()}
@@ -1173,7 +1230,7 @@ export function PropertyLandingClient({
               </>
             )}
             <div className="absolute bottom-5 rounded-full bg-black/55 px-3 py-1 text-sm text-white/90">
-              {galleryIndex + 1} / {images.length}
+              {safeGalleryIndex + 1} / {images.length}
             </div>
           </div>
         )}
@@ -1277,6 +1334,7 @@ export function PropertyLandingClient({
         )}
 
         <section
+          id="contact"
           data-reveal-id="contact"
           className={`mx-auto max-w-5xl px-4 py-12 sm:px-6 ${revealClass('contact')}`}
         >
