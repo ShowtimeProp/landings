@@ -192,7 +192,7 @@ async function fetchPublicProperty(
     return `${BACKEND_URL}/api/properties/public/by-slug?${params.toString()}`;
   };
   let res = await fetch(buildUrl(referralCode), {
-    next: { revalidate: 60 },
+    cache: "no-store",
     redirect: "manual",
     headers: backendSsrHeaders(),
   });
@@ -202,7 +202,7 @@ async function fetchPublicProperty(
       { tenantSlug, propertySlug }
     );
     res = await fetch(buildUrl(null), {
-      next: { revalidate: 60 },
+      cache: "no-store",
       redirect: "manual",
       headers: backendSsrHeaders(),
     });
@@ -233,7 +233,8 @@ export async function generateMetadata({
   const data = await fetchPublicProperty(tenant_slug, property_slug, null, await searchParams);
   if (!data) {
     return {
-      title: "Propiedad no encontrada | ShowtimeProp",
+      title: "Propiedad no disponible",
+      robots: { index: false, follow: false },
       description: "La propiedad solicitada no existe o no está disponible.",
     };
   }

@@ -96,7 +96,13 @@ export function middleware(req: NextRequest) {
 
   // Next pisa el Vary de las páginas HTML (no se puede sumar Accept), pero salen
   // como private/no-store: ningún caché compartido las guarda.
-  const response = NextResponse.next();
+  const requestHeaders = new Headers(req.headers);
+  requestHeaders.delete('x-landings-property-path');
+  if (/^\/p\/[^/]+\/[^/]+\/?$/.test(pathname)) {
+    const theme = req.nextUrl.searchParams.get('theme') || 'dark';
+    requestHeaders.set('x-landings-property-path', `${pathname}?${new URLSearchParams({ theme })}`);
+  }
+  const response = NextResponse.next({ request: { headers: requestHeaders } });
   const link = discoveryLinkHeader(pathname);
   if (link) response.headers.set("Link", link);
   return response;
