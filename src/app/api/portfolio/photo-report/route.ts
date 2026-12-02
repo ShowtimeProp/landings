@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { backendSsrHeaders } from '@/lib/backend';
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || 'https://agent.showtimeprop.com';
 
@@ -10,8 +11,15 @@ export async function POST(request: NextRequest) {
     if (!body || typeof body.tenant_slug !== 'string' || typeof body.property_id !== 'string') {
       return new NextResponse(null, { status: 204 });
     }
-    const headers = new Headers({ 'content-type': 'application/json' });
-    // Misma extracción que el backend, conservando el visitante a través del proxy.
+    const headers = new Headers({ 'content-type': 'application/json', ...backendSsrHeaders() });
+    // Este fetch sale del servidor de landings y pasa por Cloudflare, que pisa
+    // cf-connecting-ip con la IP del VPS: todos los visitantes serían uno solo.
+    // Con la clave SSR, el backend cree en esta cabecera (y sólo con la clave).
+    const visitor = request.headers.get('cf-connecting-ip')
+      || request.headers.get('x-forwarded-for')
+      || request.headers.get('x-real-ip');
+    if (visitor) headers.set('X-Landings-Visitor-IP', visitor);
+    // Sin clave (desarrollo local) el backend usa estas, como antes.
     for (const name of ['cf-connecting-ip', 'true-client-ip', 'x-real-ip', 'x-forwarded-for', 'forwarded']) {
       const value = request.headers.get(name);
       if (value) headers.set(name, value);

@@ -224,7 +224,9 @@ export default function PortfolioPropertyCard({
   const tourUrl = (item.tour_virtual_url || '').trim();
   const hasTourPreview = Boolean(tourUrl);
   const cardRef = useRef<HTMLElement>(null);
-  useCollapseBrokenCard(cardRef, !hasTourPreview && imageList.length === 0);
+  // Sólo si tenía fotos y fallaron todas: ésas mandan el reporte y el backend corrige
+  // los contadores al pausarla. Una ficha que nunca tuvo fotos sigue con «Sin imagen».
+  useCollapseBrokenCard(cardRef, !hasTourPreview && allBroken);
 
   useEffect(() => {
     let cancelled = false;
