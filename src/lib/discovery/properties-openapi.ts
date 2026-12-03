@@ -66,7 +66,7 @@ export const propertiesOpenApi = {
           query('min_area', { type: 'number', exclusiveMinimum: 0 }, 'Superficie mínima en m².'),
           query('min_bedrooms', { type: 'integer', minimum: 0, maximum: 20 }, 'Dormitorios mínimos.'),
           query('min_ambientes', { type: 'integer', minimum: 0, maximum: 30 }, 'Ambientes mínimos.'),
-          query('apto_credito', { type: 'boolean' }, 'Filtrar por el valor publicado de apto crédito.'),
+          query('apto_credito', { type: 'boolean' }, 'Filtrar por el valor publicado de apto crédito. Las propiedades sin ese dato no coinciden ni con true ni con false.'),
           query('limit', { type: 'integer', minimum: 1, maximum: 20, default: 10 }, 'Resultados por página.'),
           query('offset', { type: 'integer', minimum: 0, maximum: 2000, default: 0 }, 'Desplazamiento para paginar.'),
         ],

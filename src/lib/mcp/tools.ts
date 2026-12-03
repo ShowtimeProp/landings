@@ -116,7 +116,7 @@ const searchProperties: ToolDefinition = {
       min_area: { type: 'number', minimum: 0, description: 'Superficie mínima en m².' },
       min_bedrooms: { type: 'integer', minimum: 0 },
       min_ambientes: { type: 'integer', minimum: 0, description: 'Ambientes mínimos (en Argentina, living + dormitorios).' },
-      apto_credito: { type: 'boolean', description: 'Sólo propiedades aptas para crédito hipotecario.' },
+      apto_credito: { type: 'boolean', description: 'true: sólo aptas para crédito hipotecario. false: sólo las que la inmobiliaria marcó como no aptas. Las que no tienen el dato no aparecen con ningún valor.' },
       available_from: { type: 'string', format: 'date', description: 'Entrada para buscar temporarios disponibles; usar junto a available_to.' },
       available_to: { type: 'string', format: 'date', description: 'Salida exclusiva; usar junto a available_from.' },
       limit: { type: 'integer', minimum: 1, maximum: 20, default: 10 },
