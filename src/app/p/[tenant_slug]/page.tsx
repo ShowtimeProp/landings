@@ -179,7 +179,7 @@ function classifyPortfolioOperation(raw?: string | null): 'sale' | 'rent' | 'vac
 }
 
 const DEFAULT_PORTFOLIO_OG_DESCRIPTION =
-  'Conocé las propiedades de nuestro portfolio y consultanos por la que te interese.';
+  'Mirá nuestras propiedades y consultanos por la que te interese.';
 
 async function fetchPortfolio(
   tenantSlug: string,
