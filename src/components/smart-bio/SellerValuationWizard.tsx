@@ -9,6 +9,8 @@ type Props = {
   tenantSlug: string;
   lang: CaptureLang;
   pageUrl: string;
+  /** Vista previa del CRM: se recorren los pasos sin guardar nada. */
+  preview?: boolean;
   onTrack?: (eventType: string, eventData?: Record<string, unknown>) => void;
 };
 
@@ -18,9 +20,11 @@ export default function SellerValuationWizard({
   tenantSlug,
   lang,
   pageUrl,
+  preview = false,
   onTrack,
 }: Props) {
   const persist = async ({ wizardStep, formData, leadId, captureFields, priority, message }: PersistStepArgs) => {
+    if (preview) return {};
     const payload: Record<string, unknown> = {
       slug,
       full_name: formData.full_name.trim(),
@@ -53,7 +57,7 @@ export default function SellerValuationWizard({
     <OwnerValuationWizard
       backendUrl={backendUrl}
       tenantSlug={tenantSlug}
-      storageKey={`sp_bio_valuation_${slug}`}
+      storageKey={`sp_bio_valuation_${slug}${preview ? '_vista_previa' : ''}`}
       intent="seller"
       funnel="seller_valuation"
       lang={lang}

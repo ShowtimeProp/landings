@@ -176,8 +176,10 @@ function optionLabel(options: ReadonlyArray<CaptureOption>, value: string): stri
   return options.find((item) => item.value === value)?.label || value;
 }
 
-function storageKey(slug: string) {
-  return `sp_bio_buyer_${slug}`;
+// La vista previa guarda su avance aparte: si el dueño después abre la Bio real en la misma pestaña, no la encuentra
+// terminada.
+function storageKey(slug: string, preview = false) {
+  return `sp_bio_buyer_${slug}${preview ? '_vista_previa' : ''}`;
 }
 
 function buildCaptureFields(formData: BuyerFormData, step: number) {
@@ -201,10 +203,12 @@ type Props = {
   slug: string;
   lang: CaptureLang;
   pageUrl: string;
+  /** Vista previa del CRM: se recorren los pasos sin guardar nada. */
+  preview?: boolean;
   onTrack?: (eventType: string, eventData?: Record<string, unknown>) => void;
 };
 
-export default function BuyerCaptureWizard({ backendUrl, slug, lang, pageUrl, onTrack }: Props) {
+export default function BuyerCaptureWizard({ backendUrl, slug, lang, pageUrl, preview = false, onTrack }: Props) {
   const [currentStep, setCurrentStep] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -215,7 +219,7 @@ export default function BuyerCaptureWizard({ backendUrl, slug, lang, pageUrl, on
 
   useEffect(() => {
     try {
-      const raw = sessionStorage.getItem(storageKey(slug));
+      const raw = sessionStorage.getItem(storageKey(slug, preview));
       if (!raw) return;
       const parsed = JSON.parse(raw) as { leadId?: string; formData?: BuyerFormData; step?: number };
       if (parsed.formData) setFormData({ ...EMPTY_FORM, ...parsed.formData });
@@ -226,15 +230,15 @@ export default function BuyerCaptureWizard({ backendUrl, slug, lang, pageUrl, on
     } catch {
       // ignore
     }
-  }, [slug]);
+  }, [slug, preview]);
 
   useEffect(() => {
     try {
-      sessionStorage.setItem(storageKey(slug), JSON.stringify({ leadId, formData, step: currentStep }));
+      sessionStorage.setItem(storageKey(slug, preview), JSON.stringify({ leadId, formData, step: currentStep }));
     } catch {
       // ignore
     }
-  }, [slug, leadId, formData, currentStep]);
+  }, [slug, preview, leadId, formData, currentStep]);
 
   const updateField = <K extends keyof BuyerFormData>(field: K, value: BuyerFormData[K]) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -282,6 +286,7 @@ export default function BuyerCaptureWizard({ backendUrl, slug, lang, pageUrl, on
     setIsSubmitting(true);
     setError('');
     try {
+      if (preview) return leadId || '';
       const payload: Record<string, unknown> = {
         slug,
         full_name: formData.full_name.trim(),

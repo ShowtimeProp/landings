@@ -212,8 +212,10 @@ function dayLabel(isoDate: string): string {
   return year && month && day ? `${day}/${month}/${year}` : isoDate;
 }
 
-function storageKey(slug: string) {
-  return `sp_bio_rental_${slug}`;
+// La vista previa guarda su avance aparte: si el dueño después abre la Bio real en la misma pestaña, no la encuentra
+// terminada.
+function storageKey(slug: string, preview = false) {
+  return `sp_bio_rental_${slug}${preview ? '_vista_previa' : ''}`;
 }
 
 function buildCaptureFields(formData: RentalFormData, step: number) {
@@ -250,10 +252,12 @@ type Props = {
   slug: string;
   lang: CaptureLang;
   pageUrl: string;
+  /** Vista previa del CRM: se recorren los pasos sin guardar nada. */
+  preview?: boolean;
   onTrack?: (eventType: string, eventData?: Record<string, unknown>) => void;
 };
 
-export default function RentalCaptureWizard({ backendUrl, slug, lang, pageUrl, onTrack, propertyId }: Props) {
+export default function RentalCaptureWizard({ backendUrl, slug, lang, pageUrl, preview = false, onTrack, propertyId }: Props) {
   const [currentStep, setCurrentStep] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -264,7 +268,7 @@ export default function RentalCaptureWizard({ backendUrl, slug, lang, pageUrl, o
 
   useEffect(() => {
     try {
-      const raw = sessionStorage.getItem(storageKey(propertyId ? `${slug}:${propertyId}` : slug));
+      const raw = sessionStorage.getItem(storageKey(propertyId ? `${slug}:${propertyId}` : slug, preview));
       if (!raw) return;
       const parsed = JSON.parse(raw) as { leadId?: string; formData?: RentalFormData; step?: number };
       if (parsed.formData) setFormData({ ...EMPTY_FORM, ...parsed.formData });
@@ -275,15 +279,18 @@ export default function RentalCaptureWizard({ backendUrl, slug, lang, pageUrl, o
     } catch {
       // ignore
     }
-  }, [slug, propertyId]);
+  }, [slug, propertyId, preview]);
 
   useEffect(() => {
     try {
-      sessionStorage.setItem(storageKey(propertyId ? `${slug}:${propertyId}` : slug), JSON.stringify({ leadId, formData, step: currentStep }));
+      sessionStorage.setItem(
+        storageKey(propertyId ? `${slug}:${propertyId}` : slug, preview),
+        JSON.stringify({ leadId, formData, step: currentStep })
+      );
     } catch {
       // ignore
     }
-  }, [slug, propertyId, leadId, formData, currentStep]);
+  }, [slug, propertyId, preview, leadId, formData, currentStep]);
 
   const updateField = <K extends keyof RentalFormData>(field: K, value: RentalFormData[K]) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -345,6 +352,7 @@ export default function RentalCaptureWizard({ backendUrl, slug, lang, pageUrl, o
     setIsSubmitting(true);
     setError('');
     try {
+      if (preview) return leadId || '';
       if (propertyId && wizardStep < 3) return '';
       const payload: Record<string, unknown> = {
         slug,

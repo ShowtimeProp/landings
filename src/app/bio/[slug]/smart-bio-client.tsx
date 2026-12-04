@@ -1,6 +1,6 @@
 'use client';
 
-import { CSSProperties, FormEvent, useEffect, useMemo, useState } from 'react';
+import { CSSProperties, useEffect, useMemo, useState } from 'react';
 import { SocialNetworkIcon, socialLinkEntries, type SocialLinksMap } from '@/components/social-links';
 import SellerValuationWizard from '@/components/smart-bio/SellerValuationWizard';
 import BuyerCaptureWizard from '@/components/smart-bio/BuyerCaptureWizard';
@@ -14,6 +14,7 @@ import {
   type SmartBioThemeConfig,
 } from '@/lib/smart-bio-theme';
 import { googleReviewsHref } from '@/lib/google-reviews';
+import { Eye } from 'lucide-react';
 
 declare global {
   interface Window {
@@ -180,6 +181,7 @@ type CvKey = (typeof CV_KEYS)[number];
 const UI_TEXT: Record<
   Lang,
   {
+    previewNotice: string;
     agency: string;
     broker: string;
     open: string;
@@ -191,6 +193,7 @@ const UI_TEXT: Record<
   }
 > = {
   es: {
+    previewNotice: 'Vista previa: lo que completes acá no se guarda ni llega como consulta.',
     agency: 'Inmobiliaria',
     broker: 'Martillero / Corredor Público Responsable',
     open: 'Abrir',
@@ -207,6 +210,7 @@ const UI_TEXT: Record<
     },
   },
   en: {
+    previewNotice: 'Preview: nothing you enter here is saved or sent as an inquiry.',
     agency: 'Real estate agency',
     broker: 'Licensed broker in charge',
     open: 'Open',
@@ -223,6 +227,7 @@ const UI_TEXT: Record<
     },
   },
   pt: {
+    previewNotice: 'Pré-visualização: o que você preencher aqui não é salvo nem enviado como consulta.',
     agency: 'Imobiliária',
     broker: 'Corretor responsável',
     open: 'Abrir',
@@ -287,7 +292,8 @@ function videoEmbedUrl(raw: unknown): string | null {
   return value;
 }
 
-// El CRM abre la Bio con ?vista_previa=1: el dueño mirándola no suma visitas ni clics.
+// El CRM abre la Bio con ?vista_previa=1: el dueño mirándola no suma visitas ni clics, puede recorrer los formularios
+// sin crear consultas y no se carga el asistente de IA (registra la visita y cada charla queda como conversación).
 function isCrmPreview(): boolean {
   return typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('vista_previa') === '1';
 }
@@ -443,9 +449,8 @@ export default function SmartBioClient({
   const [mode, setMode] = useState<BioMode>(initialMode);
   const [captureOpen, setCaptureOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<CaptureIntent>('seller_capture');
-  const [form, setForm] = useState({ full_name: '', phone: '', email: '', message: '', intent: 'general' });
-  const [formState, setFormState] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
-  const [formError, setFormError] = useState('');
+  // Se lee después de montar (en el servidor no hay URL): los formularios se abren con un clic, ya con el valor.
+  const [preview, setPreview] = useState(false);
 
   const blocks = profile.enabled_blocks || {};
   const googleReviewsUrl = googleReviewsHref(initialData.tenant);
@@ -548,11 +553,15 @@ export default function SmartBioClient({
     const requestedLang = params.get('lang');
     // Default siempre ES; solo cambia si el visitante pide ?lang= explícito
     const resolvedLang = requestedLang ? normalizeLang(requestedLang) : 'es';
+    // La URL y el localStorage sólo existen en el navegador: se leen al montar (el servidor renderiza en español).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLang(enabledLangs.includes(resolvedLang) ? resolvedLang : 'es');
 
     const requestedTheme = params.get('theme');
     const storedTheme = window.localStorage.getItem(THEME_STORAGE_KEY);
     setMode(normalizeMode(requestedTheme || storedTheme || themeConfig.modeDefault || themeConfig.mode || 'light'));
+
+    setPreview(isCrmPreview());
 
     if (!localStorage.getItem('sp_visitor_id')) {
       localStorage.setItem('sp_visitor_id', crypto.randomUUID ? crypto.randomUUID() : `bio-${Date.now()}`);
@@ -562,12 +571,13 @@ export default function SmartBioClient({
 
   useEffect(() => {
     if (!enabledLangs.includes(lang)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- corrige un idioma que la Bio no tiene activo
       setLang(enabledLangs[0] || 'es');
     }
   }, [enabledLangs, lang]);
 
   useEffect(() => {
-    if (!blocks.ai_chat || !initialData.widget_context?.tenant_id) return;
+    if (!blocks.ai_chat || !initialData.widget_context?.tenant_id || isCrmPreview()) return;
     const cssId = 'sp-assistant-widget-css';
     const scriptId = 'sp-assistant-widget-script';
     let cancelled = false;
@@ -623,10 +633,7 @@ export default function SmartBioClient({
 
   const openCapture = (intent: CaptureIntent) => {
     setActiveTab(intent);
-    setForm((value) => ({ ...value, intent }));
     setCaptureOpen(true);
-    setFormState('idle');
-    setFormError('');
     requestAnimationFrame(() => {
       document.getElementById('smart-bio-contact')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
@@ -652,30 +659,9 @@ export default function SmartBioClient({
     window.history.replaceState({}, '', url.toString());
   };
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    setFormState('sending');
-    setFormError('');
-    try {
-      const res = await fetch(`${backendUrl}/api/smart-bios/public/contact`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, intent: activeTab || form.intent, slug: profile.slug, lang, page_url: pageUrl }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.detail || 'No se pudo enviar la consulta');
-      setFormState('sent');
-      setForm({ full_name: '', phone: '', email: '', message: '', intent: activeTab });
-    } catch (err) {
-      setFormState('error');
-      setFormError(err instanceof Error ? err.message : 'No se pudo enviar');
-    }
-  };
-
   const glassBtnClass = `bio-glass-btn flex min-h-11 items-center justify-center gap-2 px-3 py-2 text-center text-sm font-semibold ${theme.radiusClass}`;
   const glassIconBtnClass = `bio-glass-btn bio-glass-btn--icon inline-flex h-10 w-10 items-center justify-center text-xs font-semibold uppercase tracking-wide ${theme.radiusClass}`;
   const glassPrimaryBtnClass = `bio-glass-btn bio-glass-btn--primary flex min-h-11 items-center justify-center gap-2 px-4 text-sm font-semibold ${theme.radiusClass}`;
-  const inputClass = `h-11 w-full border px-3 text-sm outline-none transition focus:border-[var(--bio-primary)] ${theme.radiusClass} ${theme.borderClass} bg-[var(--bio-bg)] text-[var(--bio-text)]`;
   const primaryButtonStyle: CSSProperties =
     theme.buttonStyle === 'outline'
       ? { borderColor: 'var(--bio-primary)', color: 'var(--bio-primary)', background: 'transparent' }
@@ -821,15 +807,21 @@ export default function SmartBioClient({
 
         {captureOpen && captureTabs.length ? (
           <section id="smart-bio-contact" className={`mt-4 p-4 ${theme.cardClass} ${theme.borderClass}`}>
+            {preview ? (
+              <p
+                role="note"
+                className={`mb-4 flex items-start gap-2.5 border border-[var(--bio-primary)] bg-[var(--bio-bg)] px-3 py-2.5 text-sm font-medium leading-snug ${theme.radiusClass}`}
+              >
+                <Eye className="mt-0.5 h-4 w-4 shrink-0 text-[var(--bio-primary)]" aria-hidden="true" />
+                <span>{ui.previewNotice}</span>
+              </p>
+            ) : null}
             <div className={`mb-4 flex gap-1 border-b pb-2 ${theme.borderClass}`}>
               {captureTabs.map((tab) => (
                 <button
                   key={tab.intent}
                   type="button"
-                  onClick={() => {
-                    setActiveTab(tab.intent);
-                    setForm((value) => ({ ...value, intent: tab.intent }));
-                  }}
+                  onClick={() => setActiveTab(tab.intent)}
                   className={`min-h-10 flex-1 px-2 text-sm font-semibold transition ${
                     activeTab === tab.intent
                       ? 'border-b-2 border-[var(--bio-primary)] text-[var(--bio-text)]'
@@ -844,6 +836,7 @@ export default function SmartBioClient({
             {activeTab === 'seller_capture' ? (
               <SellerValuationWizard
                 backendUrl={backendUrl}
+                preview={preview}
                 slug={profile.slug}
                 tenantSlug={initialData.tenant.slug}
                 lang={lang}
@@ -855,6 +848,7 @@ export default function SmartBioClient({
             ) : activeTab === 'buyer_capture' ? (
               <BuyerCaptureWizard
                 backendUrl={backendUrl}
+                preview={preview}
                 slug={profile.slug}
                 lang={lang}
                 pageUrl={pageUrl}
@@ -865,6 +859,7 @@ export default function SmartBioClient({
             ) : activeTab === 'vacation_rental' ? (
               <RentalCaptureWizard
                 backendUrl={backendUrl}
+                preview={preview}
                 slug={profile.slug}
                 lang={lang}
                 pageUrl={pageUrl}
