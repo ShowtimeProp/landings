@@ -1,5 +1,6 @@
 import sharp from 'sharp';
 import { backendSsrHeaders } from '@/lib/backend';
+import { normalizeBioSlug } from '@/lib/vcard-link';
 
 const BACKEND_URL =
   process.env.NEXT_PUBLIC_BACKEND_URL || 'https://agent.showtimeprop.com';
@@ -33,8 +34,9 @@ type VCardApiResponse = {
   portfolio_url?: string | null;
 };
 
+// Impersonal: la tarjeta puede ser de la inmobiliaria o de un vendedor (?bio=). Mismo alcance que el texto anterior.
 const LEGAL_DISCLAIMER =
-  'Todas las propiedades que figuran en mi perfil se encuentran a cargo del profesional matriculado de la oficina, la intermediación y la conclusión de las operaciones serán llevadas exclusivamente por él.';
+  'Todas las propiedades ofrecidas por este contacto están a cargo del profesional matriculado de la oficina, que intermedia y concluye las operaciones en forma exclusiva.';
 
 function normalizeRefCode(raw: string | null): string {
   return String(raw || '')
@@ -152,7 +154,7 @@ async function buildVcardText(data: VCardApiResponse): Promise<string> {
   }
   if (privatePhone && privatePhone !== commercialPhone) {
     lines.push(`item2.TEL;TYPE=CELL,VOICE:${escVcard(privatePhone)}`);
-    lines.push(`item2.X-ABLabel:${escVcard('Numero Privado')}`);
+    lines.push(`item2.X-ABLabel:${escVcard('Número privado')}`);
   }
 
   const email = String(tenant.email || '').trim();
@@ -195,6 +197,8 @@ export async function GET(
 ) {
   const requestUrl = new URL(request.url);
   const referralCode = normalizeRefCode(requestUrl.searchParams.get('ref'));
+  // Con ?bio= el backend arma la tarjeta con los datos de esa Smart Bio; sin bio, la de siempre.
+  const bioSlug = normalizeBioSlug(requestUrl.searchParams.get('bio'));
   const params = await context.params;
   const rawParamSlug = String(params.realtor_slug || '').trim();
   const urlPath = requestUrl.pathname;
@@ -209,6 +213,9 @@ export async function GET(
   });
   if (referralCode) {
     apiParams.set('ref', referralCode);
+  }
+  if (bioSlug) {
+    apiParams.set('bio', bioSlug);
   }
   const apiUrl = `${BACKEND_URL}/api/properties/public/vcard?${apiParams.toString()}`;
   const response = await fetch(apiUrl, { cache: 'no-store', headers: backendSsrHeaders() });

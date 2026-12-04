@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { vcardFileQuery } from '@/lib/vcard-link';
 
 type DeviceType = 'ios' | 'android' | 'other';
 
@@ -16,16 +17,25 @@ function detectDevice(): DeviceType {
   return 'other';
 }
 
-export default function VcardGatewayClient({ slug, refCode }: { slug: string; refCode?: string }) {
+export default function VcardGatewayClient({
+  slug,
+  refCode,
+  bioSlug,
+}: {
+  slug: string;
+  refCode?: string;
+  bioSlug?: string;
+}) {
   const [device, setDevice] = useState<DeviceType>('other');
-  const downloadUrl = useMemo(() => {
-    const base = `/vcard-file/${encodeURIComponent(String(slug || '').trim())}.vcf`;
-    if (!refCode) return base;
-    return `${base}?ref=${encodeURIComponent(refCode)}`;
-  }, [slug, refCode]);
+  const downloadUrl = useMemo(
+    () => `/vcard-file/${encodeURIComponent(String(slug || '').trim())}.vcf${vcardFileQuery(refCode, bioSlug)}`,
+    [slug, refCode, bioSlug],
+  );
 
   useEffect(() => {
     const detected = detectDevice();
+    // El dispositivo sólo se conoce en el navegador, después de hidratar (error heredado de eslint).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setDevice(detected);
     if (detected !== 'ios') return;
     const timer = window.setTimeout(() => {
