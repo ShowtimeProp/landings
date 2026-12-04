@@ -556,7 +556,8 @@ export function PropertyLandingClient({
       ? 'border-slate-500/55 bg-slate-800/55 shadow-[0_10px_28px_rgba(2,6,23,0.30)]'
       : 'border-zinc-700/95 bg-zinc-900/55 shadow-[0_12px_34px_rgba(0,0,0,0.44)]';
 
-  const presentationText = `La oficina virtual de ${tenant.name} comercializa ${propType.toLowerCase()} en ${addr?.city || 'la zona'}. Descubrí cada detalle en su visita virtual y viví una experiencia única.`;
+  // La invitación a la visita virtual sólo va si la propiedad tiene tour.
+  const presentationText = `La oficina virtual de ${tenant.name} comercializa ${propType.toLowerCase()} en ${addr?.city || 'la zona'}.${hasTourVirtual ? ' Descubrí cada detalle en su visita virtual y viví una experiencia única.' : ''}`;
   const revealClass = (id: string) =>
     `transform transition-all duration-700 ease-out ${
       revealedSections[id] ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0'
@@ -1252,7 +1253,7 @@ export function PropertyLandingClient({
           </section>
         )}
 
-        {(hasMapboxMap || fullAddress) && (
+        {((hasMapboxMap && mapboxProperties.length > 0) || fullAddress) && (
           <section
             data-reveal-id="location"
             className={`mx-auto max-w-5xl px-4 py-12 sm:px-6 ${revealClass('location')}`}
@@ -1287,11 +1288,12 @@ export function PropertyLandingClient({
                 {fullAddress ? (
                   <p className={`rounded-xl border px-4 py-3 text-sm ${mapFrameClass}`}>{fullAddress}</p>
                 ) : null}
-                <p className={`mt-3 text-sm ${mapSubtleClass}`}>
-                  {hasMapboxMap
-                    ? 'El mapa se mostrará cuando la propiedad tenga coordenadas. Activá geocodificación automática en Integraciones o cargá latitud/longitud manualmente.'
-                    : 'La ubicación se muestra de forma aproximada para preservar la privacidad y orientar la visita.'}
-                </p>
+                {/* Sin coordenadas, el visitante ve sólo la dirección: las instrucciones de carga van en el CRM, no acá. */}
+                {!hasMapboxMap ? (
+                  <p className={`mt-3 text-sm ${mapSubtleClass}`}>
+                    La ubicación se muestra de forma aproximada para preservar la privacidad y orientar la visita.
+                  </p>
+                ) : null}
               </div>
             )}
           </section>

@@ -179,7 +179,7 @@ function classifyPortfolioOperation(raw?: string | null): 'sale' | 'rent' | 'vac
 }
 
 const DEFAULT_PORTFOLIO_OG_DESCRIPTION =
-  'Descubre nuestro portfolio de propiedades! Atendemos 24/7 todo el año! Respondemos tus consultas al instante!';
+  '¡Conocé nuestro portfolio de propiedades! Atendemos las 24 horas, todo el año, y respondemos tus consultas al instante.';
 
 async function fetchPortfolio(
   tenantSlug: string,
@@ -545,7 +545,14 @@ export default async function PortfolioPage({
   const portalQuery = Object.fromEntries(portalParams.entries());
   const nextPortfolioTheme = nextTheme(theme);
   const nextPortfolioThemeLabel = themeLabel(nextPortfolioTheme);
-  const hasPortfolioMap = Boolean(tenant.map?.enabled && tenant.map.publicToken?.startsWith('pk.'));
+  // El mapa sólo aparece si hay al menos una propiedad ubicable; si no, las fichas usan todo el ancho.
+  const hasMappableProperty = properties.some((item) => {
+    const lat = item.latitude;
+    const lng = item.longitude;
+    return typeof lat === 'number' && typeof lng === 'number' && Number.isFinite(lat) && Number.isFinite(lng)
+      && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+  });
+  const hasPortfolioMap = Boolean(tenant.map?.enabled && tenant.map.publicToken?.startsWith('pk.') && hasMappableProperty);
   const portfolioMap = hasPortfolioMap && tenant.map ? (
     <PortfolioMapLoader
       accessToken={tenant.map.publicToken}
@@ -688,21 +695,30 @@ export default async function PortfolioPage({
                 {portfolioBio}
               </p>
               <div className="mt-4 flex flex-wrap justify-center gap-2 lg:justify-start">
+                {/* Sólo se cuentan las categorías que existen: «0 tours virtuales» le resta al portfolio. */}
                 <span className={`rounded-full border px-3 py-1 text-xs ${badgeBaseClass}`}>
-                  {properties.length} propiedades
+                  {properties.length} {properties.length === 1 ? 'propiedad' : 'propiedades'}
                 </span>
-                <span className={`rounded-full border px-3 py-1 text-xs ${badgeBaseClass}`}>
-                  {toursCount} tours virtuales
-                </span>
-                <span className={`rounded-full border px-3 py-1 text-xs ${badgeBaseClass}`}>
-                  {saleCount} Venta
-                </span>
-                <span className={`rounded-full border px-3 py-1 text-xs ${badgeBaseClass}`}>
-                  {rentCount} Alquiler
-                </span>
-                <span className={`rounded-full border px-3 py-1 text-xs ${badgeBaseClass}`}>
-                  {vacationCount} Vacacional
-                </span>
+                {toursCount > 0 && (
+                  <span className={`rounded-full border px-3 py-1 text-xs ${badgeBaseClass}`}>
+                    {toursCount} {toursCount === 1 ? 'tour virtual' : 'tours virtuales'}
+                  </span>
+                )}
+                {saleCount > 0 && (
+                  <span className={`rounded-full border px-3 py-1 text-xs ${badgeBaseClass}`}>
+                    {saleCount} Venta
+                  </span>
+                )}
+                {rentCount > 0 && (
+                  <span className={`rounded-full border px-3 py-1 text-xs ${badgeBaseClass}`}>
+                    {rentCount} Alquiler
+                  </span>
+                )}
+                {vacationCount > 0 && (
+                  <span className={`rounded-full border px-3 py-1 text-xs ${badgeBaseClass}`}>
+                    {vacationCount} Vacacional
+                  </span>
+                )}
                 {toursCount >= 3 && (
                   <span className="rounded-full border border-emerald-300/30 bg-emerald-400/15 px-3 py-1 text-xs text-emerald-200">
                     Portfolio premium activo
