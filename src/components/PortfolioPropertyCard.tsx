@@ -503,8 +503,10 @@ export default function PortfolioPropertyCard({
 
         <div className="flex flex-wrap gap-2">
           {item.ambientes != null && <FeatureChip label="amb" value={item.ambientes} theme={theme} />}
-          {item.bedrooms != null && <FeatureChip label="dorm" value={item.bedrooms} theme={theme} />}
-          {item.bathrooms != null && <FeatureChip label="baños" value={item.bathrooms} theme={theme} />}
+          {item.bedrooms != null && item.bedrooms > 0 && <FeatureChip label="dorm" value={item.bedrooms} theme={theme} />}
+          {item.bathrooms != null && item.bathrooms > 0 && (
+            <FeatureChip label={item.bathrooms === 1 ? 'baño' : 'baños'} value={item.bathrooms} theme={theme} />
+          )}
           {areaRangeLabel ? (
             <FeatureChip label="" value={areaRangeLabel} theme={theme} />
           ) : item.area_sqm != null ? (

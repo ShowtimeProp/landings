@@ -203,7 +203,7 @@ export default function OwnerCaptureFunnelClient({
     : '#111827';
   const portfolioHeroText =
     String(portfolioBio || '').trim() ||
-    `Referente comercial de ${tenantName}. Podés contactar por WhatsApp, email o agendar sus datos con QR. Te atendemos las 24hs los 365 dias del año!`;
+    `Referente comercial de ${tenantName}. Escribinos desde esta página o guardá nuestros datos con el QR.`;
 
   useEffect(() => {
     const normalized = themeParam || getStoredThemeMode();
@@ -320,8 +320,8 @@ export default function OwnerCaptureFunnelClient({
 
   const title =
     intent === 'seller'
-      ? config?.front_title || 'Queres vender tu propiedad?'
-      : config?.back_title || 'Queres alquilar tu propiedad?';
+      ? config?.front_title || '¿Querés vender tu propiedad?'
+      : config?.back_title || '¿Querés alquilar tu propiedad?';
   const subtitle =
     intent === 'seller'
       ? config?.front_text || 'Completá el wizard de valuación (mismos datos que en Smart Bio) y te contactamos.'

@@ -180,12 +180,12 @@ export default function OwnerCaptureCard({
   const renderFace = (side: 'front' | 'back') => {
     const isBack = side === 'back';
     const title = isBack
-      ? config.back_title || 'Queres alquilar tu propiedad?'
-      : config.front_title || 'Queres vender tu propiedad?';
+      ? config.back_title || '¿Querés alquilar tu propiedad?'
+      : config.front_title || '¿Querés vender tu propiedad?';
     const text = isBack
       ? config.back_text || 'Publicala con seguimiento comercial y visitas ordenadas.'
-      : config.front_text || 'Solicita una valoracion profesional para vender mejor.';
-    const cta = isBack ? config.back_cta || 'Publicarla en alquiler' : config.front_cta || 'Solicitar valoracion';
+      : config.front_text || 'Pedí una valoración profesional y conocé cómo posicionarla para vender mejor.';
+    const cta = isBack ? config.back_cta || 'Publicarla en alquiler' : config.front_cta || 'Pedir una valoración';
     const href = isBack ? landlordHref : sellerHref;
     const mediaUrl = isBack ? config.back_media_url : config.front_media_url;
     const mediaType = isBack ? config.back_media_type : config.front_media_type;

@@ -241,8 +241,7 @@ export default function PortfolioMapBlock({
       </div>
       {points.length === 0 ? (
         <div className={`rounded-xl border px-4 py-8 text-center text-sm ${emptyHintClass}`}>
-          No hay propiedades con coordenadas para mostrar. Agregá latitud y longitud en cada propiedad para verlas
-          acá.
+          El mapa no está disponible por el momento.
         </div>
       ) : (
         <div
@@ -374,7 +373,7 @@ function buildPopupHtml({
     labelize(property.operation_type),
     property.ambientes ? `${property.ambientes} amb` : null,
     property.bedrooms ? `${property.bedrooms} dorm` : null,
-    property.bathrooms ? `${property.bathrooms} baños` : null,
+    property.bathrooms ? `${property.bathrooms} ${property.bathrooms === 1 ? 'baño' : 'baños'}` : null,
     formatArea(property),
   ].map(chip).join('');
 
