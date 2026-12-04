@@ -5,6 +5,12 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Check, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import PublicAddressAutocomplete from '@/components/smart-bio/PublicAddressAutocomplete';
+import {
+  CAPTURE_TEXT,
+  optionText,
+  type CaptureLang,
+  type CaptureOption,
+} from '@/components/smart-bio/capture-text';
 
 export type ValuationFormData = {
   full_name: string;
@@ -45,63 +51,226 @@ export type PersistStepArgs = {
 };
 
 const STEPS = [
-  { id: 'contact', title: 'Contacto' },
-  { id: 'property', title: 'Propiedad' },
-  { id: 'amenities', title: 'Extras' },
-  { id: 'purpose', title: 'Propósito' },
-  { id: 'timeline', title: 'Plazo' },
-  { id: 'thanks', title: 'Listo' },
+  { id: 'contact' },
+  { id: 'property' },
+  { id: 'amenities' },
+  { id: 'purpose' },
+  { id: 'timeline' },
+  { id: 'thanks' },
 ] as const;
 
-const PROPERTY_TYPES = [
-  { value: 'casa', label: 'Casa' },
-  { value: 'departamento', label: 'Departamento' },
-  { value: 'terreno', label: 'Terreno' },
-  { value: 'ph', label: 'PH' },
-  { value: 'local', label: 'Local comercial' },
+type StepId = (typeof STEPS)[number]['id'];
+
+// `label` es el rótulo en español: el que ve el cliente en español y el que llega al CRM en el mensaje de cada paso.
+const PROPERTY_TYPES: CaptureOption[] = [
+  { value: 'casa', label: 'Casa', en: 'House', pt: 'Casa' },
+  { value: 'departamento', label: 'Departamento', en: 'Apartment', pt: 'Apartamento' },
+  { value: 'terreno', label: 'Terreno', en: 'Land', pt: 'Terreno' },
+  { value: 'ph', label: 'PH', en: 'Townhouse (PH)', pt: 'Sobrado (PH)' },
+  { value: 'local', label: 'Local comercial', en: 'Retail space', pt: 'Ponto comercial' },
 ];
 
 const COUNT_OPTIONS = ['1', '2', '3', '4', '5+'];
 
-const AMENITIES = [
-  { value: 'cochera', label: 'Cochera' },
-  { value: 'balcon', label: 'Balcón' },
-  { value: 'patio', label: 'Patio' },
-  { value: 'terraza', label: 'Terraza' },
-  { value: 'piscina', label: 'Piscina' },
-  { value: 'seguridad', label: 'Seguridad' },
-  { value: 'vista_frente', label: 'Vista al frente' },
-  { value: 'vista_mar', label: 'Vista al mar' },
+const AMENITIES: CaptureOption[] = [
+  { value: 'cochera', label: 'Cochera', en: 'Parking', pt: 'Garagem' },
+  { value: 'balcon', label: 'Balcón', en: 'Balcony', pt: 'Varanda' },
+  { value: 'patio', label: 'Patio', en: 'Yard', pt: 'Quintal' },
+  { value: 'terraza', label: 'Terraza', en: 'Terrace', pt: 'Terraço' },
+  { value: 'piscina', label: 'Piscina', en: 'Pool', pt: 'Piscina' },
+  { value: 'seguridad', label: 'Seguridad', en: 'Security', pt: 'Segurança' },
+  { value: 'vista_frente', label: 'Vista al frente', en: 'Street-facing', pt: 'De frente para a rua' },
+  { value: 'vista_mar', label: 'Vista al mar', en: 'Sea view', pt: 'Vista para o mar' },
 ];
 
-const SELLER_PURPOSES = [
-  { value: 'sell_fast', label: 'Quiero vender rápido', priority: 'high' as const },
-  { value: 'price_curiosity', label: 'Solo tengo curiosidad por el precio', priority: 'low' as const },
-  { value: 'sell_to_buy', label: 'Quiero vender para comprar otra propiedad', priority: 'normal' as const },
+type PurposeOption = CaptureOption & { priority: 'high' | 'normal' | 'low' };
+
+const SELLER_PURPOSES: PurposeOption[] = [
+  { value: 'sell_fast', label: 'Quiero vender rápido', en: 'I want to sell quickly', pt: 'Quero vender rápido', priority: 'high' },
+  {
+    value: 'price_curiosity',
+    label: 'Solo tengo curiosidad por el precio',
+    en: "I'm just curious about the price",
+    pt: 'Só quero saber quanto vale',
+    priority: 'low',
+  },
+  {
+    value: 'sell_to_buy',
+    label: 'Quiero vender para comprar otra propiedad',
+    en: 'I want to sell to buy another property',
+    pt: 'Quero vender para comprar outro imóvel',
+    priority: 'normal',
+  },
 ];
 
-const LANDLORD_LISTING_TYPES = [
-  { value: 'vacation' as const, label: 'Alquiler vacacional o temporal' },
-  { value: 'long_term' as const, label: 'Alquiler a largo plazo' },
+const LANDLORD_LISTING_TYPES: Array<CaptureOption & { value: 'vacation' | 'long_term' }> = [
+  { value: 'vacation', label: 'Alquiler vacacional o temporal', en: 'Vacation or short-term rental', pt: 'Aluguel por temporada' },
+  { value: 'long_term', label: 'Alquiler a largo plazo', en: 'Long-term rental', pt: 'Aluguel de longo prazo' },
 ];
 
-const LANDLORD_PURPOSES = [
-  { value: 'rent_fast', label: 'Quiero alquilar rápido', priority: 'high' as const },
-  { value: 'rent_curiosity', label: 'Solo quiero saber cuánto podría pedir', priority: 'low' as const },
-  { value: 'rent_to_move', label: 'Voy a mudarme y quiero alquilar esta', priority: 'normal' as const },
+const LANDLORD_PURPOSES: PurposeOption[] = [
+  { value: 'rent_fast', label: 'Quiero alquilar rápido', en: 'I want to rent it out quickly', pt: 'Quero alugar rápido', priority: 'high' },
+  {
+    value: 'rent_curiosity',
+    label: 'Solo quiero saber cuánto podría pedir',
+    en: 'I just want to know how much I could ask',
+    pt: 'Só quero saber quanto posso pedir',
+    priority: 'low',
+  },
+  {
+    value: 'rent_to_move',
+    label: 'Voy a mudarme y quiero alquilar esta',
+    en: "I'm moving and want to rent this one out",
+    pt: 'Vou me mudar e quero alugar este imóvel',
+    priority: 'normal',
+  },
 ];
 
-const TIMELINES = [
-  { value: 'lt_3m', label: 'Menos de 3 meses' },
-  { value: '3_to_6m', label: 'De 3 a 6 meses' },
-  { value: 'gt_6m', label: 'Más de 6 meses' },
+const TIMELINES: CaptureOption[] = [
+  { value: 'lt_3m', label: 'Menos de 3 meses', en: 'Less than 3 months', pt: 'Menos de 3 meses' },
+  { value: '3_to_6m', label: 'De 3 a 6 meses', en: '3 to 6 months', pt: 'De 3 a 6 meses' },
+  { value: 'gt_6m', label: 'Más de 6 meses', en: 'More than 6 months', pt: 'Mais de 6 meses' },
 ];
 
-const LANDLORD_TIMELINES = [
-  { value: 'lt_3m', label: 'Necesito inquilino en menos de 3 meses' },
-  { value: '3_to_6m', label: 'En 3 a 6 meses' },
-  { value: 'gt_6m', label: 'Sin apuro / más de 6 meses' },
+const LANDLORD_TIMELINES: CaptureOption[] = [
+  {
+    value: 'lt_3m',
+    label: 'Necesito inquilino en menos de 3 meses',
+    en: 'I need a tenant within 3 months',
+    pt: 'Preciso de inquilino em menos de 3 meses',
+  },
+  { value: '3_to_6m', label: 'En 3 a 6 meses', en: 'In 3 to 6 months', pt: 'Em 3 a 6 meses' },
+  { value: 'gt_6m', label: 'Sin apuro / más de 6 meses', en: 'No rush / more than 6 months', pt: 'Sem pressa / mais de 6 meses' },
 ];
+
+type WizardText = {
+  steps: Record<StepId, string>;
+  landlordPurposeStep: string;
+  contactTitle: string;
+  contactHint: string;
+  fullName: string;
+  fullNamePlaceholder: string;
+  phone: string;
+  whatsapp: string;
+  email: string;
+  optional: string;
+  emailPlaceholder: string;
+  propertyTitle: string;
+  propertyHintSeller: string;
+  propertyHintLandlord: string;
+  propertyType: string;
+  areaTotal: string;
+  areaCovered: string;
+  bedrooms: string;
+  bathrooms: string;
+  amenitiesTitle: string;
+  amenitiesHint: string;
+  listingTypeTitle: string;
+  listingTypeHint: string;
+  purposeTitleSeller: string;
+  purposeTitleLandlord: string;
+  timelineTitleSeller: string;
+  timelineTitleLandlord: string;
+  thanksSeller: string;
+  thanksLandlord: string;
+};
+
+// Cartel final sin plazos: no prometemos cuándo se comunica la inmobiliaria.
+const WIZARD_TEXT: Record<CaptureLang, WizardText> = {
+  es: {
+    steps: { contact: 'Contacto', property: 'Propiedad', amenities: 'Extras', purpose: 'Propósito', timeline: 'Plazo', thanks: 'Listo' },
+    landlordPurposeStep: 'Tipo',
+    contactTitle: 'Datos de contacto',
+    contactHint: 'Empezamos por cómo contactarte.',
+    fullName: 'Nombre completo',
+    fullNamePlaceholder: 'Tu nombre',
+    phone: 'Teléfono / WhatsApp',
+    whatsapp: 'WhatsApp',
+    email: 'Email',
+    optional: ' (opcional)',
+    emailPlaceholder: 'tu@email.com',
+    propertyTitle: 'Datos de la propiedad',
+    propertyHintSeller: 'Contanos qué querés valuar.',
+    propertyHintLandlord: 'Contanos qué querés alquilar.',
+    propertyType: 'Tipo de propiedad',
+    areaTotal: 'm² totales',
+    areaCovered: 'm² cubiertos',
+    bedrooms: 'Dormitorios',
+    bathrooms: 'Baños',
+    amenitiesTitle: 'Extras de valor',
+    amenitiesHint: 'Podés elegir más de uno.',
+    listingTypeTitle: '¿Qué tipo de alquiler querés publicar?',
+    listingTypeHint: 'Así sabemos cómo publicarla.',
+    purposeTitleSeller: '¿Cuál es tu plan o propósito de venta?',
+    purposeTitleLandlord: '¿Cuál es tu plan para alquilar?',
+    timelineTitleSeller: '¿En cuánto tiempo necesitás vender?',
+    timelineTitleLandlord: '¿En cuánto tiempo necesitás alquilar?',
+    thanksSeller: 'Listo, recibimos tus datos. Te vamos a contactar para coordinar la valuación.',
+    thanksLandlord: 'El equipo ya tiene tus datos y te va a contactar a la brevedad para avanzar con la publicación.',
+  },
+  en: {
+    steps: { contact: 'Contact', property: 'Property', amenities: 'Features', purpose: 'Goal', timeline: 'Timing', thanks: 'Done' },
+    landlordPurposeStep: 'Type',
+    contactTitle: 'Contact details',
+    contactHint: "First, how can we reach you?",
+    fullName: 'Full name',
+    fullNamePlaceholder: 'Your name',
+    phone: 'Phone / WhatsApp',
+    whatsapp: 'WhatsApp',
+    email: 'Email',
+    optional: ' (optional)',
+    emailPlaceholder: 'you@email.com',
+    propertyTitle: 'Property details',
+    propertyHintSeller: 'Tell us about the property you want valued.',
+    propertyHintLandlord: 'Tell us about the property you want to rent out.',
+    propertyType: 'Property type',
+    areaTotal: 'Total m²',
+    areaCovered: 'Built m²',
+    bedrooms: 'Bedrooms',
+    bathrooms: 'Bathrooms',
+    amenitiesTitle: 'Features',
+    amenitiesHint: 'You can pick more than one.',
+    listingTypeTitle: 'What kind of rental do you want to list?',
+    listingTypeHint: 'This tells us how to list it.',
+    purposeTitleSeller: "What's your plan for the sale?",
+    purposeTitleLandlord: "What's your plan for renting it out?",
+    timelineTitleSeller: 'How soon do you need to sell?',
+    timelineTitleLandlord: 'How soon do you need to rent it out?',
+    thanksSeller: "All set, we've received your details. We'll get in touch to arrange the valuation.",
+    thanksLandlord: 'The team has your details and will get in touch to move forward with the listing.',
+  },
+  pt: {
+    steps: { contact: 'Contato', property: 'Imóvel', amenities: 'Extras', purpose: 'Objetivo', timeline: 'Prazo', thanks: 'Pronto' },
+    landlordPurposeStep: 'Tipo',
+    contactTitle: 'Dados de contato',
+    contactHint: 'Primeiro, como podemos falar com você?',
+    fullName: 'Nome completo',
+    fullNamePlaceholder: 'Seu nome',
+    phone: 'Telefone / WhatsApp',
+    whatsapp: 'WhatsApp',
+    email: 'E-mail',
+    optional: ' (opcional)',
+    emailPlaceholder: 'seu@email.com',
+    propertyTitle: 'Dados do imóvel',
+    propertyHintSeller: 'Conte qual imóvel você quer avaliar.',
+    propertyHintLandlord: 'Conte qual imóvel você quer alugar.',
+    propertyType: 'Tipo de imóvel',
+    areaTotal: 'm² totais',
+    areaCovered: 'm² construídos',
+    bedrooms: 'Quartos',
+    bathrooms: 'Banheiros',
+    amenitiesTitle: 'Diferenciais',
+    amenitiesHint: 'Você pode escolher mais de um.',
+    listingTypeTitle: 'Que tipo de aluguel você quer anunciar?',
+    listingTypeHint: 'Assim sabemos como anunciar o imóvel.',
+    purposeTitleSeller: 'Qual é o seu plano para a venda?',
+    purposeTitleLandlord: 'Qual é o seu plano para alugar?',
+    timelineTitleSeller: 'Em quanto tempo você precisa vender?',
+    timelineTitleLandlord: 'Em quanto tempo você precisa alugar?',
+    thanksSeller: 'Pronto, recebemos seus dados. Vamos entrar em contato para combinar a avaliação.',
+    thanksLandlord: 'A equipe já tem seus dados e vai entrar em contato para seguir com o anúncio.',
+  },
+};
 
 export const EMPTY_VALUATION_FORM: ValuationFormData = {
   full_name: '',
@@ -134,7 +303,7 @@ const contentVariants = {
 
 // El mensaje de cada paso queda en la conversación del lead y lo lee el vendedor en el CRM: va con los mismos
 // rótulos que ve el cliente, no con los códigos (los códigos viajan aparte, en capture_fields).
-function optionLabel(options: ReadonlyArray<{ value: string; label: string }>, value: string): string {
+function optionLabel(options: ReadonlyArray<CaptureOption>, value: string): string {
   return options.find((item) => item.value === value)?.label || value;
 }
 
@@ -181,6 +350,9 @@ type Props = {
   requirePhone?: boolean;
   funnel?: string;
   thanksMessage?: string;
+  /** Idioma de lo que ve el cliente (la Smart Bio lo manda; /captacion no, y queda en español). Lo que se guarda en
+   *  el CRM no cambia con el idioma. */
+  lang?: CaptureLang;
   onPersist: (args: PersistStepArgs) => Promise<PersistStepResult>;
   onComplete?: (leadId: string) => void;
   onTrack?: (eventType: string, eventData?: Record<string, unknown>) => void;
@@ -194,10 +366,13 @@ export default function OwnerValuationWizard({
   requirePhone = false,
   funnel = 'seller_valuation',
   thanksMessage,
+  lang = 'es',
   onPersist,
   onComplete,
   onTrack,
 }: Props) {
+  const t = WIZARD_TEXT[lang];
+  const common = CAPTURE_TEXT[lang];
   const [currentStep, setCurrentStep] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -208,11 +383,11 @@ export default function OwnerValuationWizard({
   const isSeller = intent === 'seller';
   const stepTitles = useMemo(
     () =>
-      STEPS.map((step) => {
-        if (intent === 'landlord' && step.id === 'purpose') return { ...step, title: 'Tipo' };
-        return step;
-      }),
-    [intent]
+      STEPS.map((step) => ({
+        ...step,
+        title: intent === 'landlord' && step.id === 'purpose' ? t.landlordPurposeStep : t.steps[step.id],
+      })),
+    [intent, t]
   );
 
   useEffect(() => {
@@ -321,7 +496,10 @@ export default function OwnerValuationWizard({
       onTrack?.('valuation_step', { step: wizardStep, lead_id: nextLeadId, intent });
       return nextLeadId || '';
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo guardar');
+      // En español, el mensaje de quien guarda (como siempre). En inglés y portugués, el genérico: el backend
+      // responde en español.
+      if (lang === 'es') setError(err instanceof Error ? err.message : 'No se pudo guardar');
+      else setError(common.saveError);
       return null;
     } finally {
       setIsSubmitting(false);
@@ -362,11 +540,7 @@ export default function OwnerValuationWizard({
   const inputClass =
     'h-11 w-full rounded-xl border border-[var(--bio-border)] bg-[var(--bio-bg)] px-3 text-sm text-[var(--bio-text)] outline-none transition focus:border-[var(--bio-primary)]';
 
-  const thanksCopy =
-    thanksMessage ||
-    (isSeller
-      ? 'Listo, recibimos tus datos. Te vamos a contactar para coordinar la valuación.'
-      : 'El equipo ya tiene tus datos y te va a contactar a la brevedad para avanzar con la publicación.');
+  const thanksCopy = thanksMessage || (isSeller ? t.thanksSeller : t.thanksLandlord);
 
   return (
     <div className="w-full py-1">
@@ -417,20 +591,23 @@ export default function OwnerValuationWizard({
             {currentStep === 0 && (
               <div className="space-y-4">
                 <div>
-                  <h3 className="text-lg font-semibold">Datos de contacto</h3>
-                  <p className="mt-1 text-sm text-[var(--bio-muted)]">Empezamos por cómo contactarte.</p>
+                  <h3 className="text-lg font-semibold">{t.contactTitle}</h3>
+                  <p className="mt-1 text-sm text-[var(--bio-muted)]">{t.contactHint}</p>
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Nombre completo</label>
-                  <input className={inputClass} value={formData.full_name} onChange={(e) => updateField('full_name', e.target.value)} placeholder="Tu nombre" />
+                  <label className="text-sm font-medium">{t.fullName}</label>
+                  <input className={inputClass} value={formData.full_name} onChange={(e) => updateField('full_name', e.target.value)} placeholder={t.fullNamePlaceholder} />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-sm font-medium">{requirePhone ? 'WhatsApp' : 'Teléfono / WhatsApp'}</label>
+                  <label className="text-sm font-medium">{requirePhone ? t.whatsapp : t.phone}</label>
                   <input className={inputClass} value={formData.phone} onChange={(e) => updateField('phone', e.target.value)} placeholder="+54 9 ..." />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Email{requirePhone ? ' (opcional)' : ''}</label>
-                  <input className={inputClass} type="email" value={formData.email} onChange={(e) => updateField('email', e.target.value)} placeholder="tu@email.com" />
+                  <label className="text-sm font-medium">
+                    {t.email}
+                    {requirePhone ? t.optional : ''}
+                  </label>
+                  <input className={inputClass} type="email" value={formData.email} onChange={(e) => updateField('email', e.target.value)} placeholder={t.emailPlaceholder} />
                 </div>
               </div>
             )}
@@ -438,14 +615,15 @@ export default function OwnerValuationWizard({
             {currentStep === 1 && (
               <div className="space-y-4">
                 <div>
-                  <h3 className="text-lg font-semibold">Datos de la propiedad</h3>
+                  <h3 className="text-lg font-semibold">{t.propertyTitle}</h3>
                   <p className="mt-1 text-sm text-[var(--bio-muted)]">
-                    {isSeller ? 'Contanos qué querés valuar.' : 'Contanos qué querés alquilar.'}
+                    {isSeller ? t.propertyHintSeller : t.propertyHintLandlord}
                   </p>
                 </div>
                 <PublicAddressAutocomplete
                   backendUrl={backendUrl}
                   tenantSlug={tenantSlug}
+                  lang={lang}
                   street={formData.street}
                   city={formData.city}
                   floor={formData.floor}
@@ -463,27 +641,27 @@ export default function OwnerValuationWizard({
                   inputClassName={inputClass}
                 />
                 <div className="space-y-2">
-                  <p className="text-sm font-medium">Tipo de propiedad</p>
+                  <p className="text-sm font-medium">{t.propertyType}</p>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     {PROPERTY_TYPES.map((item) => (
                       <button key={item.value} type="button" className={choiceClass(formData.property_type === item.value)} onClick={() => updateField('property_type', item.value)}>
-                        {item.label}
+                        {optionText(item, lang)}
                       </button>
                     ))}
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <label className="text-sm font-medium">m² totales</label>
+                    <label className="text-sm font-medium">{t.areaTotal}</label>
                     <input className={inputClass} inputMode="decimal" value={formData.area_total} onChange={(e) => updateField('area_total', e.target.value)} placeholder="120" />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-sm font-medium">m² cubiertos</label>
+                    <label className="text-sm font-medium">{t.areaCovered}</label>
                     <input className={inputClass} inputMode="decimal" value={formData.area_covered} onChange={(e) => updateField('area_covered', e.target.value)} placeholder="90" />
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <p className="text-sm font-medium">Dormitorios</p>
+                  <p className="text-sm font-medium">{t.bedrooms}</p>
                   <div className="flex flex-wrap gap-2">
                     {COUNT_OPTIONS.map((item) => (
                       <button key={`bed-${item}`} type="button" className={cn(choiceClass(formData.bedrooms === item), 'min-w-12 justify-center')} onClick={() => updateField('bedrooms', item)}>
@@ -493,7 +671,7 @@ export default function OwnerValuationWizard({
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <p className="text-sm font-medium">Baños</p>
+                  <p className="text-sm font-medium">{t.bathrooms}</p>
                   <div className="flex flex-wrap gap-2">
                     {COUNT_OPTIONS.map((item) => (
                       <button key={`bath-${item}`} type="button" className={cn(choiceClass(formData.bathrooms === item), 'min-w-12 justify-center')} onClick={() => updateField('bathrooms', item)}>
@@ -508,13 +686,13 @@ export default function OwnerValuationWizard({
             {currentStep === 2 && (
               <div className="space-y-4">
                 <div>
-                  <h3 className="text-lg font-semibold">Extras de valor</h3>
-                  <p className="mt-1 text-sm text-[var(--bio-muted)]">Podés elegir más de uno.</p>
+                  <h3 className="text-lg font-semibold">{t.amenitiesTitle}</h3>
+                  <p className="mt-1 text-sm text-[var(--bio-muted)]">{t.amenitiesHint}</p>
                 </div>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {AMENITIES.map((item) => (
                     <button key={item.value} type="button" className={choiceClass(formData.amenities.includes(item.value))} onClick={() => toggleAmenity(item.value)}>
-                      {item.label}
+                      {optionText(item, lang)}
                     </button>
                   ))}
                 </div>
@@ -526,8 +704,8 @@ export default function OwnerValuationWizard({
                 {!isSeller ? (
                   <div className="space-y-2">
                     <div>
-                      <h3 className="text-lg font-semibold">¿Qué tipo de alquiler querés publicar?</h3>
-                      <p className="mt-1 text-sm text-[var(--bio-muted)]">Así sabemos cómo publicarla.</p>
+                      <h3 className="text-lg font-semibold">{t.listingTypeTitle}</h3>
+                      <p className="mt-1 text-sm text-[var(--bio-muted)]">{t.listingTypeHint}</p>
                     </div>
                     <div className="space-y-2">
                       {LANDLORD_LISTING_TYPES.map((item) => (
@@ -537,7 +715,7 @@ export default function OwnerValuationWizard({
                           className={choiceClass(formData.rental_listing_type === item.value)}
                           onClick={() => updateField('rental_listing_type', item.value)}
                         >
-                          {item.label}
+                          {optionText(item, lang)}
                         </button>
                       ))}
                     </div>
@@ -545,14 +723,14 @@ export default function OwnerValuationWizard({
                 ) : null}
                 <div>
                   <h3 className="text-lg font-semibold">
-                    {isSeller ? '¿Cuál es tu plan o propósito de venta?' : '¿Cuál es tu plan para alquilar?'}
+                    {isSeller ? t.purposeTitleSeller : t.purposeTitleLandlord}
                   </h3>
-                  <p className="mt-1 text-sm text-[var(--bio-muted)]">Elegí una opción.</p>
+                  <p className="mt-1 text-sm text-[var(--bio-muted)]">{common.chooseOne}</p>
                 </div>
                 <div className="space-y-2">
                   {purposes.map((item) => (
                     <button key={item.value} type="button" className={choiceClass(formData.sale_purpose === item.value)} onClick={() => updateField('sale_purpose', item.value)}>
-                      {item.label}
+                      {optionText(item, lang)}
                     </button>
                   ))}
                 </div>
@@ -563,14 +741,14 @@ export default function OwnerValuationWizard({
               <div className="space-y-4">
                 <div>
                   <h3 className="text-lg font-semibold">
-                    {isSeller ? '¿En cuánto tiempo necesitás vender?' : '¿En cuánto tiempo necesitás alquilar?'}
+                    {isSeller ? t.timelineTitleSeller : t.timelineTitleLandlord}
                   </h3>
-                  <p className="mt-1 text-sm text-[var(--bio-muted)]">Elegí una opción.</p>
+                  <p className="mt-1 text-sm text-[var(--bio-muted)]">{common.chooseOne}</p>
                 </div>
                 <div className="space-y-2">
                   {timelines.map((item) => (
                     <button key={item.value} type="button" className={choiceClass(formData.sell_timeline === item.value)} onClick={() => updateField('sell_timeline', item.value)}>
-                      {item.label}
+                      {optionText(item, lang)}
                     </button>
                   ))}
                 </div>
@@ -582,7 +760,7 @@ export default function OwnerValuationWizard({
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--bio-primary)] text-[var(--bio-primary-fg)]">
                   <Check className="h-6 w-6" />
                 </div>
-                <h3 className="text-lg font-semibold">¡Gracias!</h3>
+                <h3 className="text-lg font-semibold">{common.thanksTitle}</h3>
                 <p className="text-sm text-[var(--bio-muted)]">{thanksCopy}</p>
               </div>
             )}
@@ -597,7 +775,7 @@ export default function OwnerValuationWizard({
               disabled={currentStep === 0 || isSubmitting}
               className="inline-flex h-11 items-center gap-1 rounded-xl border border-[var(--bio-border)] px-4 text-sm font-semibold disabled:opacity-40"
             >
-              <ChevronLeft className="h-4 w-4" /> Atrás
+              <ChevronLeft className="h-4 w-4" /> {common.back}
             </button>
             <button
               type="button"
@@ -608,15 +786,15 @@ export default function OwnerValuationWizard({
             >
               {isSubmitting ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin" /> Guardando...
+                  <Loader2 className="h-4 w-4 animate-spin" /> {common.saving}
                 </>
               ) : currentStep === 4 ? (
                 <>
-                  Enviar <Check className="h-4 w-4" />
+                  {common.send} <Check className="h-4 w-4" />
                 </>
               ) : (
                 <>
-                  Siguiente <ChevronRight className="h-4 w-4" />
+                  {common.next} <ChevronRight className="h-4 w-4" />
                 </>
               )}
             </button>
@@ -626,7 +804,7 @@ export default function OwnerValuationWizard({
 
       {error ? <p className="mt-3 text-sm font-medium text-red-600">{error}</p> : null}
       <p className="mt-3 text-center text-xs text-[var(--bio-muted)]">
-        Paso {currentStep + 1} de {STEPS.length}: {stepTitles[currentStep].title}
+        {common.stepOf(currentStep + 1, STEPS.length, stepTitles[currentStep].title)}
       </p>
     </div>
   );

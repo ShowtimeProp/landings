@@ -4,6 +4,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import {
+  CAPTURE_TEXT,
+  captureErrorMessage,
+  optionText,
+  type CaptureLang,
+  type CaptureOption,
+} from '@/components/smart-bio/capture-text';
 
 export type RentalFormData = {
   full_name: string;
@@ -23,50 +30,153 @@ export type RentalFormData = {
   pets: string;
 };
 
-const STEPS = [
-  { id: 'contact', title: 'Contacto' },
-  { id: 'filter', title: 'Tipo' },
-  { id: 'qualify', title: 'Detalles' },
-  { id: 'thanks', title: 'Listo' },
-] as const;
+const STEPS = [{ id: 'contact' }, { id: 'filter' }, { id: 'qualify' }, { id: 'thanks' }] as const;
 
-const RENTAL_TYPES = [
-  { value: 'vacation' as const, label: 'Alquiler vacacional o temporal' },
-  { value: 'long_term' as const, label: 'Alquiler a largo plazo / Vivienda permanente' },
+type StepId = (typeof STEPS)[number]['id'];
+
+// `label` es el rótulo en español: el que ve el cliente en español y el que llega al CRM en el mensaje de cada paso.
+const RENTAL_TYPES: Array<CaptureOption & { value: 'vacation' | 'long_term' }> = [
+  { value: 'vacation', label: 'Alquiler vacacional o temporal', en: 'Vacation or short-term rental', pt: 'Aluguel por temporada' },
+  {
+    value: 'long_term',
+    label: 'Alquiler a largo plazo / Vivienda permanente',
+    en: 'Long-term rental / permanent home',
+    pt: 'Aluguel de longo prazo / moradia fixa',
+  },
 ];
 
-const STAY_REASONS = [
-  { value: 'vacation', label: 'Vacaciones / Turismo' },
-  { value: 'work', label: 'Trabajo / Nómada digital' },
-  { value: 'temporary_move', label: 'Mudanza temporal o salud' },
+const STAY_REASONS: CaptureOption[] = [
+  { value: 'vacation', label: 'Vacaciones / Turismo', en: 'Vacation / tourism', pt: 'Férias / turismo' },
+  { value: 'work', label: 'Trabajo / Nómada digital', en: 'Work / digital nomad', pt: 'Trabalho / nômade digital' },
+  { value: 'temporary_move', label: 'Mudanza temporal o salud', en: 'Temporary move or health reasons', pt: 'Mudança temporária ou saúde' },
 ];
 
-const MOVE_TIMELINES = [
-  { value: 'immediate', label: 'De inmediato (menos de 30 días)', temperature: 'hot', priority: 'high' as const },
-  { value: '1_2_months', label: 'En 1 o 2 meses', temperature: 'warm', priority: 'normal' as const },
-  { value: 'evaluating', label: 'Solo estoy evaluando opciones', temperature: 'cold', priority: 'low' as const },
+const MOVE_TIMELINES: Array<CaptureOption & { temperature: string; priority: 'high' | 'normal' | 'low' }> = [
+  {
+    value: 'immediate',
+    label: 'De inmediato (menos de 30 días)',
+    en: 'Right away (within 30 days)',
+    pt: 'Imediatamente (menos de 30 dias)',
+    temperature: 'hot',
+    priority: 'high',
+  },
+  { value: '1_2_months', label: 'En 1 o 2 meses', en: 'In 1 or 2 months', pt: 'Em 1 ou 2 meses', temperature: 'warm', priority: 'normal' },
+  {
+    value: 'evaluating',
+    label: 'Solo estoy evaluando opciones',
+    en: "I'm just weighing my options",
+    pt: 'Só estou avaliando opções',
+    temperature: 'cold',
+    priority: 'low',
+  },
 ];
 
-const RENT_BUDGETS = [
-  { value: 'lt_500', label: 'Hasta USD 500 / mes' },
-  { value: '500_800', label: 'USD 500 – 800 / mes' },
-  { value: '800_1200', label: 'USD 800 – 1.200 / mes' },
-  { value: '1200_2000', label: 'USD 1.200 – 2.000 / mes' },
-  { value: 'gt_2000', label: 'Más de USD 2.000 / mes' },
+const RENT_BUDGETS: CaptureOption[] = [
+  { value: 'lt_500', label: 'Hasta USD 500 / mes', en: 'Up to USD 500 / month', pt: 'Até USD 500 / mês' },
+  { value: '500_800', label: 'USD 500 – 800 / mes', en: 'USD 500 – 800 / month', pt: 'USD 500 – 800 / mês' },
+  { value: '800_1200', label: 'USD 800 – 1.200 / mes', en: 'USD 800 – 1,200 / month', pt: 'USD 800 – 1.200 / mês' },
+  { value: '1200_2000', label: 'USD 1.200 – 2.000 / mes', en: 'USD 1,200 – 2,000 / month', pt: 'USD 1.200 – 2.000 / mês' },
+  { value: 'gt_2000', label: 'Más de USD 2.000 / mes', en: 'Over USD 2,000 / month', pt: 'Mais de USD 2.000 / mês' },
 ];
 
-const OCCUPATIONS = [
-  { value: 'employee', label: 'Empleado en relación de dependencia' },
-  { value: 'self_employed', label: 'Autónomo / Freelancer / Empresario' },
-  { value: 'student_retiree', label: 'Estudiante / Jubilado' },
+const OCCUPATIONS: CaptureOption[] = [
+  { value: 'employee', label: 'Empleado en relación de dependencia', en: 'Salaried employee', pt: 'Empregado com carteira assinada' },
+  {
+    value: 'self_employed',
+    label: 'Autónomo / Freelancer / Empresario',
+    en: 'Self-employed / freelancer / business owner',
+    pt: 'Autônomo / freelancer / empresário',
+  },
+  { value: 'student_retiree', label: 'Estudiante / Jubilado', en: 'Student / retired', pt: 'Estudante / aposentado' },
 ];
 
-const PETS = [
-  { value: 'none', label: 'No tengo mascotas' },
-  { value: 'dogs', label: 'Sí, perro(s)' },
-  { value: 'cats', label: 'Sí, gato(s)' },
-  { value: 'other', label: 'Sí, otro tipo de mascota' },
+const PETS: CaptureOption[] = [
+  { value: 'none', label: 'No tengo mascotas', en: 'No pets', pt: 'Não tenho animais de estimação' },
+  { value: 'dogs', label: 'Sí, perro(s)', en: 'Yes, dog(s)', pt: 'Sim, cachorro(s)' },
+  { value: 'cats', label: 'Sí, gato(s)', en: 'Yes, cat(s)', pt: 'Sim, gato(s)' },
+  { value: 'other', label: 'Sí, otro tipo de mascota', en: 'Yes, another kind of pet', pt: 'Sim, outro tipo de animal' },
 ];
+
+const RENTAL_TEXT: Record<
+  CaptureLang,
+  {
+    steps: Record<StepId, string>;
+    typeTitle: string;
+    searchTitle: string;
+    stayTitle: string;
+    stayHint: string;
+    checkIn: string;
+    checkOut: string;
+    adults: string;
+    children: string;
+    stayReason: string;
+    searchHint: string;
+    moveTimeline: string;
+    rentBudget: string;
+    occupation: string;
+    pets: string;
+    thanksVacation: string;
+    thanksLongTerm: string;
+  }
+> = {
+  es: {
+    steps: { contact: 'Contacto', filter: 'Tipo', qualify: 'Detalles', thanks: 'Listo' },
+    typeTitle: '¿Qué tipo de alquiler buscás?',
+    searchTitle: 'Contanos sobre tu búsqueda',
+    stayTitle: 'Contanos sobre tu estadía',
+    stayHint: 'Con esto te mostramos opciones para tus fechas.',
+    checkIn: 'Llegada',
+    checkOut: 'Salida',
+    adults: 'Adultos',
+    children: 'Niños',
+    stayReason: '¿Cuál es el motivo de tu viaje o estadía?',
+    searchHint: 'Con esto te mostramos opciones que se ajusten a lo que necesitás.',
+    moveTimeline: '¿Cuándo necesitás mudarte?',
+    rentBudget: '¿Cuál es tu presupuesto máximo mensual de alquiler?',
+    occupation: '¿Cuál es tu situación laboral u ocupación actual?',
+    pets: '¿Tenés mascotas?',
+    thanksVacation: 'Ya tenemos tu consulta vacacional. Te contactamos con opciones según tus fechas.',
+    thanksLongTerm: 'Ya sabemos qué estás buscando. Te vamos a contactar con opciones que se ajusten a tu presupuesto.',
+  },
+  en: {
+    steps: { contact: 'Contact', filter: 'Type', qualify: 'Details', thanks: 'Done' },
+    typeTitle: 'What kind of rental are you looking for?',
+    searchTitle: 'Tell us what you are looking for',
+    stayTitle: 'Tell us about your stay',
+    stayHint: 'This helps us find options for your dates.',
+    checkIn: 'Check-in',
+    checkOut: 'Check-out',
+    adults: 'Adults',
+    children: 'Children',
+    stayReason: "What's the reason for your trip or stay?",
+    searchHint: 'This helps us show you options that fit what you need.',
+    moveTimeline: 'When do you need to move in?',
+    rentBudget: "What's the most you want to pay in rent per month?",
+    occupation: "What's your current work situation?",
+    pets: 'Do you have pets?',
+    thanksVacation: "We have your vacation inquiry. We'll get in touch with options for your dates.",
+    thanksLongTerm: "Now we know what you're looking for. We'll get in touch with options that fit your budget.",
+  },
+  pt: {
+    steps: { contact: 'Contato', filter: 'Tipo', qualify: 'Detalhes', thanks: 'Pronto' },
+    typeTitle: 'Que tipo de aluguel você procura?',
+    searchTitle: 'Conte o que você procura',
+    stayTitle: 'Conte sobre a sua estadia',
+    stayHint: 'Assim mostramos opções para as suas datas.',
+    checkIn: 'Chegada',
+    checkOut: 'Saída',
+    adults: 'Adultos',
+    children: 'Crianças',
+    stayReason: 'Qual é o motivo da viagem ou estadia?',
+    searchHint: 'Assim mostramos opções que atendam ao que você precisa.',
+    moveTimeline: 'Quando você precisa se mudar?',
+    rentBudget: 'Qual é o valor máximo de aluguel por mês?',
+    occupation: 'Qual é a sua situação profissional atual?',
+    pets: 'Você tem animais de estimação?',
+    thanksVacation: 'Recebemos sua consulta de temporada. Vamos entrar em contato com opções para as suas datas.',
+    thanksLongTerm: 'Agora sabemos o que você procura. Vamos entrar em contato com opções dentro do seu orçamento.',
+  },
+};
 
 const EMPTY_FORM: RentalFormData = {
   full_name: '',
@@ -92,7 +202,7 @@ const contentVariants = {
 
 // El mensaje de cada paso queda en la conversación del lead y lo lee el vendedor en el CRM: va con los mismos
 // rótulos que ve el cliente, no con los códigos (los códigos viajan aparte, en capture_fields).
-function optionLabel(options: ReadonlyArray<{ value: string; label: string }>, value: string): string {
+function optionLabel(options: ReadonlyArray<CaptureOption>, value: string): string {
   return options.find((item) => item.value === value)?.label || value;
 }
 
@@ -138,7 +248,7 @@ type Props = {
   backendUrl: string;
   propertyId?: string;
   slug: string;
-  lang: 'es' | 'en' | 'pt';
+  lang: CaptureLang;
   pageUrl: string;
   onTrack?: (eventType: string, eventData?: Record<string, unknown>) => void;
 };
@@ -149,6 +259,8 @@ export default function RentalCaptureWizard({ backendUrl, slug, lang, pageUrl, o
   const [error, setError] = useState('');
   const [leadId, setLeadId] = useState('');
   const [formData, setFormData] = useState<RentalFormData>(EMPTY_FORM);
+  const t = RENTAL_TEXT[lang];
+  const common = CAPTURE_TEXT[lang];
 
   useEffect(() => {
     try {
@@ -251,13 +363,15 @@ export default function RentalCaptureWizard({ backendUrl, slug, lang, pageUrl, o
 
       const endpoint = propertyId ? '/api/properties/public/contact-email' : '/api/smart-bios/public/contact';
       const contact = propertyId ? { tenant_slug: slug, property_id: propertyId, full_name: formData.full_name.trim(), email: formData.email.trim(), whatsapp: formData.phone.trim(), message: stepMessage(wizardStep), source: 'rental_inquiry', page_url: pageUrl } : payload;
+      // Sin conexión, fetch tira un error del navegador (en inglés): se muestra el genérico en el idioma de la Bio.
       const res = await fetch(`${backendUrl}${endpoint}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(contact),
-      });
+      }).catch(() => null);
+      if (!res) throw new Error(common.saveError);
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.detail || 'No se pudo guardar el paso');
+      if (!res.ok) throw new Error(captureErrorMessage(lang, data.detail));
       const nextLeadId = data.lead_id ? String(data.lead_id) : leadId;
       if (nextLeadId) setLeadId(nextLeadId);
       onTrack?.('bio_rental_step', {
@@ -267,7 +381,7 @@ export default function RentalCaptureWizard({ backendUrl, slug, lang, pageUrl, o
       });
       return nextLeadId || '';
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo guardar');
+      setError(err instanceof Error && err.message ? err.message : common.saveError);
       return null;
     } finally {
       setIsSubmitting(false);
@@ -302,8 +416,7 @@ export default function RentalCaptureWizard({ backendUrl, slug, lang, pageUrl, o
   const inputClass =
     'h-11 w-full rounded-xl border border-[var(--bio-border)] bg-[var(--bio-bg)] px-3 text-sm text-[var(--bio-text)] outline-none transition focus:border-[var(--bio-primary)]';
 
-  const qualifyTitle =
-    formData.rental_type === 'long_term' ? 'Contanos sobre tu búsqueda' : 'Contanos sobre tu estadía';
+  const qualifyTitle = formData.rental_type === 'long_term' ? t.searchTitle : t.stayTitle;
 
   return (
     <div className="w-full py-1">
@@ -334,7 +447,7 @@ export default function RentalCaptureWizard({ backendUrl, slug, lang, pageUrl, o
                   index === currentStep ? 'font-semibold text-[var(--bio-primary)]' : 'text-[var(--bio-muted)]'
                 )}
               >
-                {step.title}
+                {t.steps[step.id]}
               </span>
             </button>
           ))}
@@ -354,19 +467,19 @@ export default function RentalCaptureWizard({ backendUrl, slug, lang, pageUrl, o
             {currentStep === 0 && (
               <div className="space-y-4">
                 <div>
-                  <h3 className="text-lg font-semibold">Información de contacto</h3>
-                  <p className="mt-1 text-sm text-[var(--bio-muted)]">Datos indispensables para contactarte.</p>
+                  <h3 className="text-lg font-semibold">{common.contactTitle}</h3>
+                  <p className="mt-1 text-sm text-[var(--bio-muted)]">{common.contactHint}</p>
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Nombre y apellido</label>
-                  <input className={inputClass} value={formData.full_name} onChange={(e) => updateField('full_name', e.target.value)} placeholder="Tu nombre completo" />
+                  <label className="text-sm font-medium">{common.fullName}</label>
+                  <input className={inputClass} value={formData.full_name} onChange={(e) => updateField('full_name', e.target.value)} placeholder={common.fullNamePlaceholder} />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Correo electrónico</label>
-                  <input className={inputClass} type="email" value={formData.email} onChange={(e) => updateField('email', e.target.value)} placeholder="tu@email.com" />
+                  <label className="text-sm font-medium">{common.email}</label>
+                  <input className={inputClass} type="email" value={formData.email} onChange={(e) => updateField('email', e.target.value)} placeholder={common.emailPlaceholder} />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Teléfono / WhatsApp</label>
+                  <label className="text-sm font-medium">{common.phone}</label>
                   <input className={inputClass} value={formData.phone} onChange={(e) => updateField('phone', e.target.value)} placeholder="+54 9 ..." />
                 </div>
               </div>
@@ -375,8 +488,8 @@ export default function RentalCaptureWizard({ backendUrl, slug, lang, pageUrl, o
             {currentStep === 1 && (
               <div className="space-y-4">
                 <div>
-                  <h3 className="text-lg font-semibold">¿Qué tipo de alquiler buscás?</h3>
-                  <p className="mt-1 text-sm text-[var(--bio-muted)]">Elegí una opción.</p>
+                  <h3 className="text-lg font-semibold">{t.typeTitle}</h3>
+                  <p className="mt-1 text-sm text-[var(--bio-muted)]">{common.chooseOne}</p>
                 </div>
                 <div className="space-y-2">
                   {RENTAL_TYPES.map((item) => (
@@ -386,7 +499,7 @@ export default function RentalCaptureWizard({ backendUrl, slug, lang, pageUrl, o
                       className={choiceClass(formData.rental_type === item.value)}
                       onClick={() => updateField('rental_type', item.value)}
                     >
-                      {item.label}
+                      {optionText(item, lang)}
                     </button>
                   ))}
                 </div>
@@ -397,11 +510,11 @@ export default function RentalCaptureWizard({ backendUrl, slug, lang, pageUrl, o
               <div className="space-y-4">
                 <div>
                   <h3 className="text-lg font-semibold">{qualifyTitle}</h3>
-                  <p className="mt-1 text-sm text-[var(--bio-muted)]">Con esto te mostramos opciones para tus fechas.</p>
+                  <p className="mt-1 text-sm text-[var(--bio-muted)]">{t.stayHint}</p>
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <label className="text-sm font-medium">Llegada</label>
+                    <label className="text-sm font-medium">{t.checkIn}</label>
                     <input
                       className={inputClass}
                       type="date"
@@ -410,7 +523,7 @@ export default function RentalCaptureWizard({ backendUrl, slug, lang, pageUrl, o
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-sm font-medium">Salida</label>
+                    <label className="text-sm font-medium">{t.checkOut}</label>
                     <input
                       className={inputClass}
                       type="date"
@@ -422,7 +535,7 @@ export default function RentalCaptureWizard({ backendUrl, slug, lang, pageUrl, o
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <label className="text-sm font-medium">Adultos</label>
+                    <label className="text-sm font-medium">{t.adults}</label>
                     <input
                       className={inputClass}
                       type="number"
@@ -433,7 +546,7 @@ export default function RentalCaptureWizard({ backendUrl, slug, lang, pageUrl, o
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-sm font-medium">Niños</label>
+                    <label className="text-sm font-medium">{t.children}</label>
                     <input
                       className={inputClass}
                       type="number"
@@ -445,7 +558,7 @@ export default function RentalCaptureWizard({ backendUrl, slug, lang, pageUrl, o
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <p className="text-sm font-medium">¿Cuál es el motivo de tu viaje o estadía?</p>
+                  <p className="text-sm font-medium">{t.stayReason}</p>
                   <div className="space-y-2">
                     {STAY_REASONS.map((item) => (
                       <button
@@ -454,7 +567,7 @@ export default function RentalCaptureWizard({ backendUrl, slug, lang, pageUrl, o
                         className={choiceClass(formData.stay_reason === item.value)}
                         onClick={() => updateField('stay_reason', item.value)}
                       >
-                        {item.label}
+                        {optionText(item, lang)}
                       </button>
                     ))}
                   </div>
@@ -466,10 +579,10 @@ export default function RentalCaptureWizard({ backendUrl, slug, lang, pageUrl, o
               <div className="space-y-4">
                 <div>
                   <h3 className="text-lg font-semibold">{qualifyTitle}</h3>
-                  <p className="mt-1 text-sm text-[var(--bio-muted)]">Con esto te mostramos opciones que se ajusten a lo que necesitás.</p>
+                  <p className="mt-1 text-sm text-[var(--bio-muted)]">{t.searchHint}</p>
                 </div>
                 <div className="space-y-2">
-                  <p className="text-sm font-medium">¿Cuándo necesitás mudarte?</p>
+                  <p className="text-sm font-medium">{t.moveTimeline}</p>
                   <div className="space-y-2">
                     {MOVE_TIMELINES.map((item) => (
                       <button
@@ -478,13 +591,13 @@ export default function RentalCaptureWizard({ backendUrl, slug, lang, pageUrl, o
                         className={choiceClass(formData.move_timeline === item.value)}
                         onClick={() => updateField('move_timeline', item.value)}
                       >
-                        {item.label}
+                        {optionText(item, lang)}
                       </button>
                     ))}
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <p className="text-sm font-medium">¿Cuál es tu presupuesto máximo mensual de alquiler?</p>
+                  <p className="text-sm font-medium">{t.rentBudget}</p>
                   <div className="space-y-2">
                     {RENT_BUDGETS.map((item) => (
                       <button
@@ -493,13 +606,13 @@ export default function RentalCaptureWizard({ backendUrl, slug, lang, pageUrl, o
                         className={choiceClass(formData.rent_budget === item.value)}
                         onClick={() => updateField('rent_budget', item.value)}
                       >
-                        {item.label}
+                        {optionText(item, lang)}
                       </button>
                     ))}
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <p className="text-sm font-medium">¿Cuál es tu situación laboral u ocupación actual?</p>
+                  <p className="text-sm font-medium">{t.occupation}</p>
                   <div className="space-y-2">
                     {OCCUPATIONS.map((item) => (
                       <button
@@ -508,13 +621,13 @@ export default function RentalCaptureWizard({ backendUrl, slug, lang, pageUrl, o
                         className={choiceClass(formData.occupation === item.value)}
                         onClick={() => updateField('occupation', item.value)}
                       >
-                        {item.label}
+                        {optionText(item, lang)}
                       </button>
                     ))}
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <p className="text-sm font-medium">¿Tenés mascotas?</p>
+                  <p className="text-sm font-medium">{t.pets}</p>
                   <div className="space-y-2">
                     {PETS.map((item) => (
                       <button
@@ -523,7 +636,7 @@ export default function RentalCaptureWizard({ backendUrl, slug, lang, pageUrl, o
                         className={choiceClass(formData.pets === item.value)}
                         onClick={() => updateField('pets', item.value)}
                       >
-                        {item.label}
+                        {optionText(item, lang)}
                       </button>
                     ))}
                   </div>
@@ -536,11 +649,9 @@ export default function RentalCaptureWizard({ backendUrl, slug, lang, pageUrl, o
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--bio-primary)] text-[var(--bio-primary-fg)]">
                   <Check className="h-6 w-6" />
                 </div>
-                <h3 className="text-lg font-semibold">¡Gracias!</h3>
+                <h3 className="text-lg font-semibold">{common.thanksTitle}</h3>
                 <p className="text-sm text-[var(--bio-muted)]">
-                  {formData.rental_type === 'vacation'
-                    ? 'Ya tenemos tu consulta vacacional. Te contactamos con opciones según tus fechas.'
-                    : 'Ya sabemos qué estás buscando. Te vamos a contactar con opciones que se ajusten a tu presupuesto.'}
+                  {formData.rental_type === 'vacation' ? t.thanksVacation : t.thanksLongTerm}
                 </p>
               </div>
             )}
@@ -555,7 +666,7 @@ export default function RentalCaptureWizard({ backendUrl, slug, lang, pageUrl, o
               disabled={currentStep === 0 || isSubmitting}
               className="inline-flex h-11 items-center gap-1 rounded-xl border border-[var(--bio-border)] px-4 text-sm font-semibold disabled:opacity-40"
             >
-              <ChevronLeft className="h-4 w-4" /> Atrás
+              <ChevronLeft className="h-4 w-4" /> {common.back}
             </button>
             <button
               type="button"
@@ -566,15 +677,15 @@ export default function RentalCaptureWizard({ backendUrl, slug, lang, pageUrl, o
             >
               {isSubmitting ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin" /> Guardando...
+                  <Loader2 className="h-4 w-4 animate-spin" /> {common.saving}
                 </>
               ) : currentStep === 2 ? (
                 <>
-                  Enviar <Check className="h-4 w-4" />
+                  {common.send} <Check className="h-4 w-4" />
                 </>
               ) : (
                 <>
-                  Siguiente <ChevronRight className="h-4 w-4" />
+                  {common.next} <ChevronRight className="h-4 w-4" />
                 </>
               )}
             </button>
@@ -584,7 +695,7 @@ export default function RentalCaptureWizard({ backendUrl, slug, lang, pageUrl, o
 
       {error ? <p className="mt-3 text-sm font-medium text-red-600">{error}</p> : null}
       <p className="mt-3 text-center text-xs text-[var(--bio-muted)]">
-        Paso {currentStep + 1} de {STEPS.length}: {STEPS[currentStep].title}
+        {common.stepOf(currentStep + 1, STEPS.length, t.steps[STEPS[currentStep].id])}
       </p>
     </div>
   );

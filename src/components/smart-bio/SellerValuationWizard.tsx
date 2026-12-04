@@ -1,12 +1,13 @@
 'use client';
 
 import OwnerValuationWizard, { type PersistStepArgs } from '@/components/owner-capture/OwnerValuationWizard';
+import { CAPTURE_TEXT, captureErrorMessage, type CaptureLang } from '@/components/smart-bio/capture-text';
 
 type Props = {
   backendUrl: string;
   slug: string;
   tenantSlug: string;
-  lang: 'es' | 'en' | 'pt';
+  lang: CaptureLang;
   pageUrl: string;
   onTrack?: (eventType: string, eventData?: Record<string, unknown>) => void;
 };
@@ -35,13 +36,15 @@ export default function SellerValuationWizard({
     };
     if (wizardStep >= 4) payload.priority = priority;
 
+    // Sin conexión, fetch tira un error del navegador (en inglés): se muestra el genérico en el idioma de la Bio.
     const res = await fetch(`${backendUrl}/api/smart-bios/public/contact`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
-    });
+    }).catch(() => null);
+    if (!res) throw new Error(CAPTURE_TEXT[lang].saveError);
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.detail || 'No se pudo guardar el paso');
+    if (!res.ok) throw new Error(captureErrorMessage(lang, data.detail));
     onTrack?.('bio_valuation_step', { step: wizardStep, lead_id: data.lead_id });
     return { lead_id: data.lead_id ? String(data.lead_id) : undefined };
   };
@@ -53,6 +56,7 @@ export default function SellerValuationWizard({
       storageKey={`sp_bio_valuation_${slug}`}
       intent="seller"
       funnel="seller_valuation"
+      lang={lang}
       onPersist={persist}
       onTrack={onTrack}
     />

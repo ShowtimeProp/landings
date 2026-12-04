@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
+import type { CaptureLang } from '@/components/smart-bio/capture-text';
 
 type Prediction = { description: string; place_id: string };
 
@@ -14,9 +15,64 @@ type PlaceDetails = {
   place_id?: string;
 };
 
+const ADDRESS_TEXT: Record<
+  CaptureLang,
+  {
+    street: string;
+    streetPlaceholder: string;
+    searching: string;
+    unavailable: string;
+    floor: string;
+    floorPlaceholder: string;
+    unit: string;
+    unitPlaceholder: string;
+    city: string;
+    cityPlaceholder: string;
+  }
+> = {
+  es: {
+    street: 'Calle y número',
+    streetPlaceholder: 'Ej: Av. Colón 1234',
+    searching: 'Buscando direcciones...',
+    unavailable: 'Autocomplete no disponible; completá la dirección manualmente.',
+    floor: 'Piso',
+    floorPlaceholder: 'Ej: 3',
+    unit: 'Depto',
+    unitPlaceholder: 'Ej: B',
+    city: 'Localidad',
+    cityPlaceholder: 'Ej: Mar del Plata',
+  },
+  en: {
+    street: 'Street and number',
+    streetPlaceholder: 'e.g. Av. Colón 1234',
+    searching: 'Looking up addresses...',
+    unavailable: 'Address suggestions are not available. Please type the full address.',
+    floor: 'Floor',
+    floorPlaceholder: 'e.g. 3',
+    unit: 'Unit',
+    unitPlaceholder: 'e.g. B',
+    city: 'City',
+    cityPlaceholder: 'e.g. Mar del Plata',
+  },
+  pt: {
+    street: 'Rua e número',
+    streetPlaceholder: 'Ex.: Av. Colón 1234',
+    searching: 'Buscando endereços...',
+    unavailable: 'As sugestões de endereço não estão disponíveis. Digite o endereço completo.',
+    floor: 'Andar',
+    floorPlaceholder: 'Ex.: 3',
+    unit: 'Apto.',
+    unitPlaceholder: 'Ex.: B',
+    city: 'Cidade',
+    cityPlaceholder: 'Ex.: Mar del Plata',
+  },
+};
+
 type Props = {
   backendUrl: string;
   tenantSlug: string;
+  /** Idioma de los rótulos. Las sugerencias siguen en español: la dirección elegida llega así al CRM. */
+  lang?: CaptureLang;
   street: string;
   city: string;
   floor: string;
@@ -38,6 +94,7 @@ type Props = {
 export default function PublicAddressAutocomplete({
   backendUrl,
   tenantSlug,
+  lang = 'es',
   street,
   city,
   floor,
@@ -135,6 +192,7 @@ export default function PublicAddressAutocomplete({
     }
   };
 
+  const t = ADDRESS_TEXT[lang];
   const fieldClass =
     inputClassName ||
     'h-11 w-full rounded-xl border border-[var(--bio-border)] bg-[var(--bio-bg)] px-3 text-sm text-[var(--bio-text)] outline-none focus:border-[var(--bio-primary)]';
@@ -142,17 +200,17 @@ export default function PublicAddressAutocomplete({
   return (
     <div className="space-y-3" ref={containerRef}>
       <div className="relative space-y-1.5">
-        <label className="text-sm font-medium text-[var(--bio-text)]">{labels?.street || 'Calle y número'}</label>
+        <label className="text-sm font-medium text-[var(--bio-text)]">{labels?.street || t.street}</label>
         <input
           value={street}
           onChange={(e) => onStreetChange(e.target.value)}
           onFocus={() => suggestions.length && setShowDropdown(true)}
           className={fieldClass}
-          placeholder="Ej: Av. Colón 1234"
+          placeholder={t.streetPlaceholder}
           autoComplete="street-address"
         />
-        {loading ? <p className="text-xs text-[var(--bio-muted)]">Buscando direcciones...</p> : null}
-        {!enabled ? <p className="text-xs text-[var(--bio-muted)]">Autocomplete no disponible; completá la dirección manualmente.</p> : null}
+        {loading ? <p className="text-xs text-[var(--bio-muted)]">{t.searching}</p> : null}
+        {!enabled ? <p className="text-xs text-[var(--bio-muted)]">{t.unavailable}</p> : null}
         {showDropdown && suggestions.length > 0 ? (
           <ul className="absolute z-20 mt-1 max-h-48 w-full overflow-auto rounded-xl border border-[var(--bio-border)] bg-[var(--bio-surface)] shadow-lg">
             {suggestions.map((item) => (
@@ -171,17 +229,17 @@ export default function PublicAddressAutocomplete({
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1.5">
-          <label className="text-sm font-medium">{labels?.floor || 'Piso'}</label>
-          <input value={floor} onChange={(e) => onFloorChange(e.target.value)} className={fieldClass} placeholder="Ej: 3" />
+          <label className="text-sm font-medium">{labels?.floor || t.floor}</label>
+          <input value={floor} onChange={(e) => onFloorChange(e.target.value)} className={fieldClass} placeholder={t.floorPlaceholder} />
         </div>
         <div className="space-y-1.5">
-          <label className="text-sm font-medium">{labels?.unit || 'Depto'}</label>
-          <input value={unit} onChange={(e) => onUnitChange(e.target.value)} className={fieldClass} placeholder="Ej: B" />
+          <label className="text-sm font-medium">{labels?.unit || t.unit}</label>
+          <input value={unit} onChange={(e) => onUnitChange(e.target.value)} className={fieldClass} placeholder={t.unitPlaceholder} />
         </div>
       </div>
       <div className="space-y-1.5">
-        <label className="text-sm font-medium">{labels?.city || 'Localidad'}</label>
-        <input value={city} onChange={(e) => onCityChange(e.target.value)} className={fieldClass} placeholder="Ej: Mar del Plata" />
+        <label className="text-sm font-medium">{labels?.city || t.city}</label>
+        <input value={city} onChange={(e) => onCityChange(e.target.value)} className={fieldClass} placeholder={t.cityPlaceholder} />
       </div>
     </div>
   );

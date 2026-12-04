@@ -4,6 +4,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import {
+  CAPTURE_TEXT,
+  captureErrorMessage,
+  optionText,
+  type CaptureLang,
+  type CaptureOption,
+} from '@/components/smart-bio/capture-text';
 
 export type BuyerFormData = {
   full_name: string;
@@ -16,44 +23,135 @@ export type BuyerFormData = {
   purchase_timeline: string;
 };
 
-const STEPS = [
-  { id: 'contact', title: 'Contacto' },
-  { id: 'profile', title: 'Objetivo' },
-  { id: 'capacity', title: 'Presupuesto' },
-  { id: 'thanks', title: 'Listo' },
-] as const;
+const STEPS = [{ id: 'contact' }, { id: 'profile' }, { id: 'capacity' }, { id: 'thanks' }] as const;
 
-const OBJECTIVES = [
-  { value: 'live', label: 'Comprar para vivir', priority: 'normal' as const },
-  { value: 'invest', label: 'Invertir para rentar o vender', priority: 'high' as const },
+type StepId = (typeof STEPS)[number]['id'];
+
+// `label` es el rótulo en español: el que ve el cliente en español y el que llega al CRM en el mensaje de cada paso.
+const OBJECTIVES: Array<CaptureOption & { priority: 'high' | 'normal' | 'low' }> = [
+  { value: 'live', label: 'Comprar para vivir', en: 'Buy a home to live in', pt: 'Comprar para morar', priority: 'normal' },
+  {
+    value: 'invest',
+    label: 'Invertir para rentar o vender',
+    en: 'Invest to rent out or resell',
+    pt: 'Investir para alugar ou revender',
+    priority: 'high',
+  },
 ];
 
-const PROPERTY_TYPES = [
-  { value: 'departamento', label: 'Departamento' },
-  { value: 'casa', label: 'Casa' },
-  { value: 'terreno', label: 'Terreno' },
+const PROPERTY_TYPES: CaptureOption[] = [
+  { value: 'departamento', label: 'Departamento', en: 'Apartment', pt: 'Apartamento' },
+  { value: 'casa', label: 'Casa', en: 'House', pt: 'Casa' },
+  { value: 'terreno', label: 'Terreno', en: 'Land', pt: 'Terreno' },
 ];
 
-const FINANCING = [
-  { value: 'own_funds', label: 'Fondos propios / Contado' },
-  { value: 'mortgage_approved', label: 'Crédito hipotecario aprobado' },
-  { value: 'need_credit_help', label: 'Necesito ayuda para tramitar un crédito' },
-  { value: 'own_plus_credit', label: 'Fondos propios + crédito' },
+const FINANCING: CaptureOption[] = [
+  { value: 'own_funds', label: 'Fondos propios / Contado', en: 'Own funds / cash', pt: 'Recursos próprios / à vista' },
+  { value: 'mortgage_approved', label: 'Crédito hipotecario aprobado', en: 'Mortgage already approved', pt: 'Financiamento já aprovado' },
+  {
+    value: 'need_credit_help',
+    label: 'Necesito ayuda para tramitar un crédito',
+    en: 'I need help getting a mortgage',
+    pt: 'Preciso de ajuda para conseguir um financiamento',
+  },
+  { value: 'own_plus_credit', label: 'Fondos propios + crédito', en: 'Own funds plus a mortgage', pt: 'Recursos próprios + financiamento' },
 ];
 
-const BUDGET_RANGES = [
-  { value: 'lt_80k', label: 'Hasta USD 80.000' },
-  { value: '80k_150k', label: 'USD 80.000 – 150.000' },
-  { value: '150k_250k', label: 'USD 150.000 – 250.000' },
-  { value: '250k_400k', label: 'USD 250.000 – 400.000' },
-  { value: 'gt_400k', label: 'Más de USD 400.000' },
+const BUDGET_RANGES: CaptureOption[] = [
+  { value: 'lt_80k', label: 'Hasta USD 80.000', en: 'Up to USD 80,000', pt: 'Até USD 80.000' },
+  { value: '80k_150k', label: 'USD 80.000 – 150.000', en: 'USD 80,000 – 150,000', pt: 'USD 80.000 – 150.000' },
+  { value: '150k_250k', label: 'USD 150.000 – 250.000', en: 'USD 150,000 – 250,000', pt: 'USD 150.000 – 250.000' },
+  { value: '250k_400k', label: 'USD 250.000 – 400.000', en: 'USD 250,000 – 400,000', pt: 'USD 250.000 – 400.000' },
+  { value: 'gt_400k', label: 'Más de USD 400.000', en: 'Over USD 400,000', pt: 'Mais de USD 400.000' },
 ];
 
-const TIMELINES = [
-  { value: 'immediate', label: 'Inmediato (menos de 3 meses)', temperature: 'hot', priority: 'high' as const },
-  { value: 'short', label: 'Corto plazo (3 a 6 meses)', temperature: 'warm', priority: 'normal' as const },
-  { value: 'researching', label: 'Solo estoy investigando el mercado', temperature: 'cold', priority: 'low' as const },
+const TIMELINES: Array<CaptureOption & { temperature: string; priority: 'high' | 'normal' | 'low' }> = [
+  {
+    value: 'immediate',
+    label: 'Inmediato (menos de 3 meses)',
+    en: 'Right away (within 3 months)',
+    pt: 'Imediato (menos de 3 meses)',
+    temperature: 'hot',
+    priority: 'high',
+  },
+  {
+    value: 'short',
+    label: 'Corto plazo (3 a 6 meses)',
+    en: 'Soon (3 to 6 months)',
+    pt: 'Curto prazo (3 a 6 meses)',
+    temperature: 'warm',
+    priority: 'normal',
+  },
+  {
+    value: 'researching',
+    label: 'Solo estoy investigando el mercado',
+    en: "I'm just researching the market",
+    pt: 'Só estou pesquisando o mercado',
+    temperature: 'cold',
+    priority: 'low',
+  },
 ];
+
+const BUYER_TEXT: Record<
+  CaptureLang,
+  {
+    steps: Record<StepId, string>;
+    profileTitle: string;
+    profileHint: string;
+    objective: string;
+    propertyType: string;
+    select: string;
+    capacityTitle: string;
+    capacityHint: string;
+    financing: string;
+    budget: string;
+    timeline: string;
+    thanks: string;
+  }
+> = {
+  es: {
+    steps: { contact: 'Contacto', profile: 'Objetivo', capacity: 'Presupuesto', thanks: 'Listo' },
+    profileTitle: 'Perfil y objetivo',
+    profileHint: 'Así entendemos qué estás buscando.',
+    objective: '¿Cuál es tu objetivo principal?',
+    propertyType: '¿Qué tipo de propiedad buscás?',
+    select: 'Seleccionar',
+    capacityTitle: 'Presupuesto y plazos',
+    capacityHint: 'Así te mostramos opciones que estén a tu alcance.',
+    financing: '¿Cómo planeás financiar la adquisición?',
+    budget: 'Tu presupuesto estimado es',
+    timeline: '¿Cuándo tenés pensado realizar la compra?',
+    thanks: 'Ya sabemos qué estás buscando. Te vamos a contactar con opciones que se ajusten a lo que necesitás.',
+  },
+  en: {
+    steps: { contact: 'Contact', profile: 'Goal', capacity: 'Budget', thanks: 'Done' },
+    profileTitle: 'Your goal',
+    profileHint: 'This helps us understand what you are looking for.',
+    objective: "What's your main goal?",
+    propertyType: 'What type of property are you looking for?',
+    select: 'Select',
+    capacityTitle: 'Budget and timing',
+    capacityHint: 'So we only show you options within your reach.',
+    financing: 'How do you plan to pay for it?',
+    budget: 'Your estimated budget',
+    timeline: 'When are you planning to buy?',
+    thanks: "Now we know what you're looking for. We'll get in touch with options that fit what you need.",
+  },
+  pt: {
+    steps: { contact: 'Contato', profile: 'Objetivo', capacity: 'Orçamento', thanks: 'Pronto' },
+    profileTitle: 'Perfil e objetivo',
+    profileHint: 'Assim entendemos o que você procura.',
+    objective: 'Qual é o seu objetivo principal?',
+    propertyType: 'Que tipo de imóvel você procura?',
+    select: 'Selecione',
+    capacityTitle: 'Orçamento e prazo',
+    capacityHint: 'Assim mostramos opções ao seu alcance.',
+    financing: 'Como você pretende pagar?',
+    budget: 'Seu orçamento estimado',
+    timeline: 'Quando você pretende comprar?',
+    thanks: 'Agora sabemos o que você procura. Vamos entrar em contato com opções que atendam ao que você precisa.',
+  },
+};
 
 const EMPTY_FORM: BuyerFormData = {
   full_name: '',
@@ -74,7 +172,7 @@ const contentVariants = {
 
 // El mensaje de cada paso queda en la conversación del lead y lo lee el vendedor en el CRM: va con los mismos
 // rótulos que ve el cliente, no con los códigos (los códigos viajan aparte, en capture_fields).
-function optionLabel(options: ReadonlyArray<{ value: string; label: string }>, value: string): string {
+function optionLabel(options: ReadonlyArray<CaptureOption>, value: string): string {
   return options.find((item) => item.value === value)?.label || value;
 }
 
@@ -101,7 +199,7 @@ function buildCaptureFields(formData: BuyerFormData, step: number) {
 type Props = {
   backendUrl: string;
   slug: string;
-  lang: 'es' | 'en' | 'pt';
+  lang: CaptureLang;
   pageUrl: string;
   onTrack?: (eventType: string, eventData?: Record<string, unknown>) => void;
 };
@@ -112,6 +210,8 @@ export default function BuyerCaptureWizard({ backendUrl, slug, lang, pageUrl, on
   const [error, setError] = useState('');
   const [leadId, setLeadId] = useState('');
   const [formData, setFormData] = useState<BuyerFormData>(EMPTY_FORM);
+  const t = BUYER_TEXT[lang];
+  const common = CAPTURE_TEXT[lang];
 
   useEffect(() => {
     try {
@@ -197,19 +297,21 @@ export default function BuyerCaptureWizard({ backendUrl, slug, lang, pageUrl, on
       };
       if (wizardStep >= 3) payload.priority = priority;
 
+      // Sin conexión, fetch tira un error del navegador (en inglés): se muestra el genérico en el idioma de la Bio.
       const res = await fetch(`${backendUrl}/api/smart-bios/public/contact`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
-      });
+      }).catch(() => null);
+      if (!res) throw new Error(common.saveError);
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.detail || 'No se pudo guardar el paso');
+      if (!res.ok) throw new Error(captureErrorMessage(lang, data.detail));
       const nextLeadId = data.lead_id ? String(data.lead_id) : leadId;
       if (nextLeadId) setLeadId(nextLeadId);
       onTrack?.('bio_buyer_step', { step: wizardStep, lead_id: nextLeadId });
       return nextLeadId || '';
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo guardar');
+      setError(err instanceof Error && err.message ? err.message : common.saveError);
       return null;
     } finally {
       setIsSubmitting(false);
@@ -276,7 +378,7 @@ export default function BuyerCaptureWizard({ backendUrl, slug, lang, pageUrl, on
                   index === currentStep ? 'font-semibold text-[var(--bio-primary)]' : 'text-[var(--bio-muted)]'
                 )}
               >
-                {step.title}
+                {t.steps[step.id]}
               </span>
             </button>
           ))}
@@ -296,19 +398,19 @@ export default function BuyerCaptureWizard({ backendUrl, slug, lang, pageUrl, on
             {currentStep === 0 && (
               <div className="space-y-4">
                 <div>
-                  <h3 className="text-lg font-semibold">Información de contacto</h3>
-                  <p className="mt-1 text-sm text-[var(--bio-muted)]">Datos indispensables para contactarte.</p>
+                  <h3 className="text-lg font-semibold">{common.contactTitle}</h3>
+                  <p className="mt-1 text-sm text-[var(--bio-muted)]">{common.contactHint}</p>
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Nombre y apellido</label>
-                  <input className={inputClass} value={formData.full_name} onChange={(e) => updateField('full_name', e.target.value)} placeholder="Tu nombre completo" />
+                  <label className="text-sm font-medium">{common.fullName}</label>
+                  <input className={inputClass} value={formData.full_name} onChange={(e) => updateField('full_name', e.target.value)} placeholder={common.fullNamePlaceholder} />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Correo electrónico</label>
-                  <input className={inputClass} type="email" value={formData.email} onChange={(e) => updateField('email', e.target.value)} placeholder="tu@email.com" />
+                  <label className="text-sm font-medium">{common.email}</label>
+                  <input className={inputClass} type="email" value={formData.email} onChange={(e) => updateField('email', e.target.value)} placeholder={common.emailPlaceholder} />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Teléfono / WhatsApp</label>
+                  <label className="text-sm font-medium">{common.phone}</label>
                   <input className={inputClass} value={formData.phone} onChange={(e) => updateField('phone', e.target.value)} placeholder="+54 9 ..." />
                 </div>
               </div>
@@ -317,30 +419,30 @@ export default function BuyerCaptureWizard({ backendUrl, slug, lang, pageUrl, on
             {currentStep === 1 && (
               <div className="space-y-4">
                 <div>
-                  <h3 className="text-lg font-semibold">Perfil y objetivo</h3>
-                  <p className="mt-1 text-sm text-[var(--bio-muted)]">Así entendemos qué estás buscando.</p>
+                  <h3 className="text-lg font-semibold">{t.profileTitle}</h3>
+                  <p className="mt-1 text-sm text-[var(--bio-muted)]">{t.profileHint}</p>
                 </div>
                 <div className="space-y-2">
-                  <p className="text-sm font-medium">¿Cuál es tu objetivo principal?</p>
+                  <p className="text-sm font-medium">{t.objective}</p>
                   <div className="space-y-2">
                     {OBJECTIVES.map((item) => (
                       <button key={item.value} type="button" className={choiceClass(formData.objective === item.value)} onClick={() => updateField('objective', item.value)}>
-                        {item.label}
+                        {optionText(item, lang)}
                       </button>
                     ))}
                   </div>
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-sm font-medium">¿Qué tipo de propiedad buscás?</label>
+                  <label className="text-sm font-medium">{t.propertyType}</label>
                   <select
                     className={selectClass}
                     value={formData.property_type}
                     onChange={(e) => updateField('property_type', e.target.value)}
                   >
-                    <option value="">Seleccionar</option>
+                    <option value="">{t.select}</option>
                     {PROPERTY_TYPES.map((item) => (
                       <option key={item.value} value={item.value}>
-                        {item.label}
+                        {optionText(item, lang)}
                       </option>
                     ))}
                   </select>
@@ -351,35 +453,35 @@ export default function BuyerCaptureWizard({ backendUrl, slug, lang, pageUrl, on
             {currentStep === 2 && (
               <div className="space-y-4">
                 <div>
-                  <h3 className="text-lg font-semibold">Presupuesto y plazos</h3>
-                  <p className="mt-1 text-sm text-[var(--bio-muted)]">Así te mostramos opciones que estén a tu alcance.</p>
+                  <h3 className="text-lg font-semibold">{t.capacityTitle}</h3>
+                  <p className="mt-1 text-sm text-[var(--bio-muted)]">{t.capacityHint}</p>
                 </div>
                 <div className="space-y-2">
-                  <p className="text-sm font-medium">¿Cómo planeás financiar la adquisición?</p>
+                  <p className="text-sm font-medium">{t.financing}</p>
                   <div className="space-y-2">
                     {FINANCING.map((item) => (
                       <button key={item.value} type="button" className={choiceClass(formData.financing === item.value)} onClick={() => updateField('financing', item.value)}>
-                        {item.label}
+                        {optionText(item, lang)}
                       </button>
                     ))}
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <p className="text-sm font-medium">Tu presupuesto estimado es</p>
+                  <p className="text-sm font-medium">{t.budget}</p>
                   <div className="space-y-2">
                     {BUDGET_RANGES.map((item) => (
                       <button key={item.value} type="button" className={choiceClass(formData.budget_range === item.value)} onClick={() => updateField('budget_range', item.value)}>
-                        {item.label}
+                        {optionText(item, lang)}
                       </button>
                     ))}
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <p className="text-sm font-medium">¿Cuándo tenés pensado realizar la compra?</p>
+                  <p className="text-sm font-medium">{t.timeline}</p>
                   <div className="space-y-2">
                     {TIMELINES.map((item) => (
                       <button key={item.value} type="button" className={choiceClass(formData.purchase_timeline === item.value)} onClick={() => updateField('purchase_timeline', item.value)}>
-                        {item.label}
+                        {optionText(item, lang)}
                       </button>
                     ))}
                   </div>
@@ -392,10 +494,8 @@ export default function BuyerCaptureWizard({ backendUrl, slug, lang, pageUrl, on
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--bio-primary)] text-[var(--bio-primary-fg)]">
                   <Check className="h-6 w-6" />
                 </div>
-                <h3 className="text-lg font-semibold">¡Gracias!</h3>
-                <p className="text-sm text-[var(--bio-muted)]">
-                  Ya sabemos qué estás buscando. Te vamos a contactar con opciones que se ajusten a lo que necesitás.
-                </p>
+                <h3 className="text-lg font-semibold">{common.thanksTitle}</h3>
+                <p className="text-sm text-[var(--bio-muted)]">{t.thanks}</p>
               </div>
             )}
           </motion.div>
@@ -409,7 +509,7 @@ export default function BuyerCaptureWizard({ backendUrl, slug, lang, pageUrl, on
               disabled={currentStep === 0 || isSubmitting}
               className="inline-flex h-11 items-center gap-1 rounded-xl border border-[var(--bio-border)] px-4 text-sm font-semibold disabled:opacity-40"
             >
-              <ChevronLeft className="h-4 w-4" /> Atrás
+              <ChevronLeft className="h-4 w-4" /> {common.back}
             </button>
             <button
               type="button"
@@ -420,15 +520,15 @@ export default function BuyerCaptureWizard({ backendUrl, slug, lang, pageUrl, on
             >
               {isSubmitting ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin" /> Guardando...
+                  <Loader2 className="h-4 w-4 animate-spin" /> {common.saving}
                 </>
               ) : currentStep === 2 ? (
                 <>
-                  Enviar <Check className="h-4 w-4" />
+                  {common.send} <Check className="h-4 w-4" />
                 </>
               ) : (
                 <>
-                  Siguiente <ChevronRight className="h-4 w-4" />
+                  {common.next} <ChevronRight className="h-4 w-4" />
                 </>
               )}
             </button>
@@ -438,7 +538,7 @@ export default function BuyerCaptureWizard({ backendUrl, slug, lang, pageUrl, on
 
       {error ? <p className="mt-3 text-sm font-medium text-red-600">{error}</p> : null}
       <p className="mt-3 text-center text-xs text-[var(--bio-muted)]">
-        Paso {currentStep + 1} de {STEPS.length}: {STEPS[currentStep].title}
+        {common.stepOf(currentStep + 1, STEPS.length, t.steps[STEPS[currentStep].id])}
       </p>
     </div>
   );
