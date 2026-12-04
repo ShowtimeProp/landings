@@ -320,8 +320,8 @@ export default function OwnerCaptureFunnelClient({
 
   const title =
     intent === 'seller'
-      ? config?.front_title || 'Queres vender tu propiedad?'
-      : config?.back_title || 'Queres alquilar tu propiedad?';
+      ? config?.front_title || '¿Querés vender tu propiedad?'
+      : config?.back_title || '¿Querés alquilar tu propiedad?';
   const subtitle =
     intent === 'seller'
       ? config?.front_text || 'Completá el wizard de valuación (mismos datos que en Smart Bio) y te contactamos.'
