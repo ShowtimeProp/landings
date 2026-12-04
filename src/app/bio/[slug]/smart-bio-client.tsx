@@ -186,6 +186,7 @@ const UI_TEXT: Record<
     reviewsText: string;
     reviewsCta: string;
     madeWith: string;
+    videoTitle: string;
     cv: Record<CvKey, string>;
   }
 > = {
@@ -196,6 +197,7 @@ const UI_TEXT: Record<
     reviewsText: 'Las opiniones están en Google. Abrí el perfil para leer las reseñas.',
     reviewsCta: 'Ver reseñas en Google',
     madeWith: 'Hecho con ShowtimeProp',
+    videoTitle: 'Video de presentación',
     cv: {
       zones: 'Zonas',
       specialty: 'Especialidad',
@@ -211,6 +213,7 @@ const UI_TEXT: Record<
     reviewsText: 'Our reviews are on Google. Open the profile to read them.',
     reviewsCta: 'See reviews on Google',
     madeWith: 'Made with ShowtimeProp',
+    videoTitle: 'Introduction video',
     cv: {
       zones: 'Areas',
       specialty: 'Specialty',
@@ -226,6 +229,7 @@ const UI_TEXT: Record<
     reviewsText: 'As avaliações estão no Google. Abra o perfil para lê-las.',
     reviewsCta: 'Ver avaliações no Google',
     madeWith: 'Feito com ShowtimeProp',
+    videoTitle: 'Vídeo de apresentação',
     cv: {
       zones: 'Regiões',
       specialty: 'Especialidade',
@@ -251,6 +255,36 @@ function roomsLabel(ambientes: number | null | undefined, bedrooms: number | nul
     return `${beds} dorm.`;
   }
   return null;
+}
+
+// Un link común de YouTube o Vimeo no se puede insertar en un iframe: se pasa a su versión embed. Los embed y los
+// demás links quedan igual; lo que no es http(s) no se muestra. El CRM ya guarda el embed, pero hay Bios viejas.
+function videoEmbedUrl(raw: unknown): string | null {
+  const value = typeof raw === 'string' ? raw.trim() : '';
+  if (!value) return null;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+  const host = url.hostname.toLowerCase().replace(/^(www|m)\./, '');
+  const path = url.pathname.split('/').filter(Boolean);
+  const youtube = (id: string | null | undefined) =>
+    id && /^[\w-]{6,}$/.test(id) ? `https://www.youtube.com/embed/${id}` : value;
+  if (host === 'youtu.be') return youtube(path[0]);
+  if (host === 'youtube.com') {
+    if (path[0] === 'watch') return youtube(url.searchParams.get('v'));
+    if (path[0] === 'shorts' || path[0] === 'live') return youtube(path[1]);
+    return value;
+  }
+  if (host === 'vimeo.com' && /^\d+$/.test(path[0] || '')) {
+    // Los videos «no listados» traen un hash después del ID (vimeo.com/ID/HASH) que el reproductor necesita.
+    const hash = path[1] && /^[\da-f]+$/i.test(path[1]) ? `?h=${path[1]}` : '';
+    return `https://player.vimeo.com/video/${path[0]}${hash}`;
+  }
+  return value;
 }
 
 // El CRM abre la Bio con ?vista_previa=1: el dueño mirándola no suma visitas ni clics.
@@ -441,6 +475,7 @@ export default function SmartBioClient({
   const cvEntries = CV_KEYS.map((key) => ({ key, value: String(profile.cv?.[key] ?? '').trim() })).filter(
     (entry) => entry.value
   );
+  const videoUrl = blocks.video ? videoEmbedUrl(profile.media?.video_url) : null;
   const podcastUrl = blocks.podcast ? String(profile.media?.podcast_url || '').trim() : '';
   const blogHref = blocks.blogs ? String(initialData.links?.blog || '').trim() : '';
   const customLinks = (profile.custom_links || []).filter((link) => link.url);
@@ -851,10 +886,10 @@ export default function SmartBioClient({
           </a>
         ) : null}
 
-        {blocks.video && profile.media?.video_url ? (
+        {videoUrl ? (
           <section className={`mt-5 overflow-hidden ${theme.cardClass} ${theme.borderClass}`}>
             <div className="aspect-video w-full">
-              <iframe src={profile.media.video_url} title="Video presentación" className="h-full w-full" allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen />
+              <iframe src={videoUrl} title={ui.videoTitle} className="h-full w-full" allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen />
             </div>
           </section>
         ) : null}
