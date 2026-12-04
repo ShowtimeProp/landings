@@ -24,7 +24,7 @@ declare global {
 
 type CaptureIntent = 'seller_capture' | 'buyer_capture' | 'vacation_rental';
 
-type SmartBioData = {
+export type SmartBioData = {
   profile: {
     id: string;
     slug: string;
