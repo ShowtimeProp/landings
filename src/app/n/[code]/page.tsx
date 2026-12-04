@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import { cache } from 'react';
 import PublicNotice, { safeHttpUrl } from '@/components/PublicNotice';
 import { backendSsrHeaders } from '@/lib/backend';
 
@@ -56,9 +55,8 @@ function safeRedirect(value: unknown): string | null {
   return safeHttpUrl(target);
 }
 
-// Una sola llamada por visita aunque la pidan generateMetadata y la página: el backend cuenta cada resolve como un
-// acercamiento de la tarjeta.
-const resolveCard = cache(async (code: string): Promise<CardResolution> => {
+// El backend cuenta cada resolve como un acercamiento de la tarjeta: una sola llamada por visita.
+async function resolveCard(code: string): Promise<CardResolution> {
   if (!code) return { notice: NOT_FOUND };
   let res: Response;
   try {
@@ -89,16 +87,14 @@ const resolveCard = cache(async (code: string): Promise<CardResolution> => {
   }
   const target = safeRedirect(data.redirect_url);
   return target ? { redirectTo: target } : { notice: UNAVAILABLE };
-});
-
-export async function generateMetadata({ params }: { params: Promise<{ code: string }> }): Promise<Metadata> {
-  const { code } = await params;
-  const result = await resolveCard(cleanCode(code));
-  return {
-    title: 'notice' in result ? result.notice.title : undefined,
-    robots: { index: false, follow: false },
-  };
 }
+
+// Título fijo a propósito: con generateMetadata, cuando la página redirige Next lo vuelve a correr en otro render
+// (fuera de un cache() compartido) y el backend contaría dos acercamientos de la tarjeta.
+export const metadata: Metadata = {
+  title: 'Tarjeta de contacto',
+  robots: { index: false, follow: false },
+};
 
 export default async function SmartBioNfcResolverPage({
   params,
