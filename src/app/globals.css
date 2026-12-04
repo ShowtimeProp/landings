@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* `dark:` sigue el tema elegido en la página (PropertyLandingClient pone la clase `dark` en <html>), no el del sistema
+   operativo: con el celular en modo claro, el tema oscuro de la landing mostraba textos grises sobre negro. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
   --bg: #ffffff;
   --fg: #0a0a0a;

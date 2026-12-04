@@ -141,6 +141,22 @@ const PROPERTY_TYPE_LABELS: Record<string, string> = {
   other: 'Otro',
 };
 
+// Cómo se nombra la propiedad dentro de una frase («comercializa este PH»): con artículo y sin pasar a minúsculas
+// una sigla ni la etiqueta larga de los proyectos.
+const PRESENTATION_NOUNS: Record<string, string> = {
+  apartment: 'este departamento',
+  house: 'esta casa',
+  ph: 'este PH',
+  local: 'este local',
+  land: 'este terreno',
+  garage: 'esta cochera',
+  project: 'este proyecto en pozo',
+  proyecto: 'este proyecto en pozo',
+  desarrollo: 'este proyecto en pozo',
+  inversion_pozo: 'este proyecto en pozo',
+  inversion_en_pozo: 'este proyecto en pozo',
+};
+
 function getImageUrl(img: string | { url?: string }): string {
   return typeof img === 'string' ? img : img?.url ?? '';
 }
@@ -557,7 +573,8 @@ export function PropertyLandingClient({
       : 'border-zinc-700/95 bg-zinc-900/55 shadow-[0_12px_34px_rgba(0,0,0,0.44)]';
 
   // La invitación a la visita virtual sólo va si la propiedad tiene tour.
-  const presentationText = `La oficina virtual de ${tenant.name} comercializa ${propType.toLowerCase()} en ${addr?.city || 'la zona'}.${hasTourVirtual ? ' Descubrí cada detalle en su visita virtual y viví una experiencia única.' : ''}`;
+  const presentationNoun = PRESENTATION_NOUNS[rawPropertyType.toLowerCase()] || 'esta propiedad';
+  const presentationText = `La oficina virtual de ${tenant.name} comercializa ${presentationNoun} en ${addr?.city || 'la zona'}.${hasTourVirtual ? ' Descubrí cada detalle en su visita virtual y viví una experiencia única.' : ''}`;
   const revealClass = (id: string) =>
     `transform transition-all duration-700 ease-out ${
       revealedSections[id] ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0'
