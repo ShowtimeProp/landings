@@ -53,6 +53,8 @@ export type SmartBioData = {
     martillero_registro?: string | null;
     google_place_id?: string | null;
     google_reviews_url?: string | null;
+    /** Cuenta demo: la Bio va sin indexar (el portfolio ya lo manda con este nombre; la Bio todavía no). */
+    is_demo?: boolean | null;
   };
   seller?: {
     user_id?: string | null;
