@@ -221,9 +221,15 @@ export function appendCampaignParamsToMessage(
   const normalized = normalizeCampaignParams(params);
   const output = String(message || "").trim();
   const trackingParts: string[] = [];
+  // Desde un cartel, el cliente veía «source=qr property_id=<uuid>» escrito en su WhatsApp. El bot los deduce del
+  // cartel (slot=): el origen es «Cartel con QR» y la propiedad, la que el cartel tiene asignada. Quedan ref= (el
+  // vendedor elegido) y slot= (de qué cartel viene), que no se pueden deducir.
+  const fromSign = Boolean(normalized.qr_slot);
   for (const key of CAMPAIGN_KEYS) {
     const value = normalized[key];
     if (!value) continue;
+    if (fromSign && key === "property_id") continue;
+    if (fromSign && key === "source" && /^qr(_scan|_landing)?$/i.test(value)) continue;
     // El backend conversacional ya entiende `slot`; `qr_slot` se usa solo en
     // URLs para evitar el redirect legacy de ?slot= hacia /v/.
     const outputKey = key === "qr_slot" ? "slot" : key;
