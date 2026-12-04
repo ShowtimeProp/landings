@@ -132,6 +132,12 @@ const contentVariants = {
   exit: { opacity: 0, x: -40, transition: { duration: 0.18 } },
 };
 
+// El mensaje de cada paso queda en la conversación del lead y lo lee el vendedor en el CRM: va con los mismos
+// rótulos que ve el cliente, no con los códigos (los códigos viajan aparte, en capture_fields).
+function optionLabel(options: ReadonlyArray<{ value: string; label: string }>, value: string): string {
+  return options.find((item) => item.value === value)?.label || value;
+}
+
 function temperatureForPurpose(purpose: string): string {
   if (purpose === 'sell_fast' || purpose === 'rent_fast') return 'hot';
   if (purpose === 'price_curiosity' || purpose === 'rent_curiosity') return 'cold';
@@ -280,11 +286,21 @@ export default function OwnerValuationWizard({
     const label = isSeller ? 'Valuación' : 'Captación alquiler';
     if (step === 1) return `${label} paso 1: datos de contacto`;
     if (step === 2) {
-      return `${label} paso 2: ${formData.property_type || 'propiedad'} en ${formData.city || formData.street}`;
+      const propertyType = formData.property_type ? optionLabel(PROPERTY_TYPES, formData.property_type) : 'Propiedad';
+      return `${label} paso 2: ${propertyType} en ${formData.city || formData.street}`;
     }
-    if (step === 3) return `${label} paso 3: amenities ${formData.amenities.join(', ') || 'ninguno'}`;
-    if (step === 4) return `${label} paso 4: propósito ${formData.sale_purpose}`;
-    if (step === 5) return `${label} paso 5: plazo ${formData.sell_timeline}`;
+    if (step === 3) {
+      const extras = formData.amenities.map((value) => optionLabel(AMENITIES, value)).join(', ');
+      return `${label} paso 3: ${extras ? `extras ${extras}` : 'sin extras'}`;
+    }
+    if (step === 4) {
+      const listingType =
+        !isSeller && formData.rental_listing_type
+          ? `tipo ${optionLabel(LANDLORD_LISTING_TYPES, formData.rental_listing_type)} · `
+          : '';
+      return `${label} paso 4: ${listingType}propósito ${optionLabel(purposes, formData.sale_purpose)}`;
+    }
+    if (step === 5) return `${label} paso 5: plazo ${optionLabel(timelines, formData.sell_timeline)}`;
     return label;
   };
 
@@ -349,7 +365,7 @@ export default function OwnerValuationWizard({
   const thanksCopy =
     thanksMessage ||
     (isSeller
-      ? 'Te estaremos enviando la valuación de tu propiedad en menos de 24hs.'
+      ? 'Listo, recibimos tus datos. Te vamos a contactar para coordinar la valuación.'
       : 'El equipo ya tiene tus datos y te va a contactar a la brevedad para avanzar con la publicación.');
 
   return (
@@ -424,7 +440,7 @@ export default function OwnerValuationWizard({
                 <div>
                   <h3 className="text-lg font-semibold">Datos de la propiedad</h3>
                   <p className="mt-1 text-sm text-[var(--bio-muted)]">
-                    {isSeller ? 'Cuéntanos qué querés valuar.' : 'Cuéntanos qué querés alquilar.'}
+                    {isSeller ? 'Contanos qué querés valuar.' : 'Contanos qué querés alquilar.'}
                   </p>
                 </div>
                 <PublicAddressAutocomplete
@@ -511,7 +527,7 @@ export default function OwnerValuationWizard({
                   <div className="space-y-2">
                     <div>
                       <h3 className="text-lg font-semibold">¿Qué tipo de alquiler querés publicar?</h3>
-                      <p className="mt-1 text-sm text-[var(--bio-muted)]">Esto define el circuito comercial.</p>
+                      <p className="mt-1 text-sm text-[var(--bio-muted)]">Así sabemos cómo publicarla.</p>
                     </div>
                     <div className="space-y-2">
                       {LANDLORD_LISTING_TYPES.map((item) => (

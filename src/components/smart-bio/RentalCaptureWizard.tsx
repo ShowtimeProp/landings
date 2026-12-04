@@ -26,7 +26,7 @@ export type RentalFormData = {
 const STEPS = [
   { id: 'contact', title: 'Contacto' },
   { id: 'filter', title: 'Tipo' },
-  { id: 'qualify', title: 'Calificación' },
+  { id: 'qualify', title: 'Detalles' },
   { id: 'thanks', title: 'Listo' },
 ] as const;
 
@@ -89,6 +89,18 @@ const contentVariants = {
   visible: { opacity: 1, x: 0, transition: { duration: 0.25 } },
   exit: { opacity: 0, x: -40, transition: { duration: 0.18 } },
 };
+
+// El mensaje de cada paso queda en la conversación del lead y lo lee el vendedor en el CRM: va con los mismos
+// rótulos que ve el cliente, no con los códigos (los códigos viajan aparte, en capture_fields).
+function optionLabel(options: ReadonlyArray<{ value: string; label: string }>, value: string): string {
+  return options.find((item) => item.value === value)?.label || value;
+}
+
+// 2027-01-10 → 10/01/2027 (el input date entrega AAAA-MM-DD).
+function dayLabel(isoDate: string): string {
+  const [year, month, day] = isoDate.split('-');
+  return year && month && day ? `${day}/${month}/${year}` : isoDate;
+}
 
 function storageKey(slug: string) {
   return `sp_bio_rental_${slug}`;
@@ -205,12 +217,14 @@ export default function RentalCaptureWizard({ backendUrl, slug, lang, pageUrl, o
 
   const stepMessage = (step: number) => {
     if (step === 1) return 'Alquiler paso 1: datos de contacto';
-    if (step === 2) return `Alquiler paso 2: tipo ${formData.rental_type}`;
+    if (step === 2) return `Alquiler paso 2: tipo ${optionLabel(RENTAL_TYPES, formData.rental_type)}`;
     if (step === 3 && formData.rental_type === 'vacation') {
-      return `Alquiler vacacional: ${formData.check_in} → ${formData.check_out} · ${formData.adults} adultos · ${formData.children} niños · ${formData.stay_reason}`;
+      const adults = Number(formData.adults) || 0;
+      const children = Number(formData.children) || 0;
+      return `Alquiler vacacional: del ${dayLabel(formData.check_in)} al ${dayLabel(formData.check_out)} · ${adults} ${adults === 1 ? 'adulto' : 'adultos'} · ${children} ${children === 1 ? 'niño' : 'niños'} · ${optionLabel(STAY_REASONS, formData.stay_reason)}`;
     }
     if (step === 3) {
-      return `Alquiler largo plazo: ${formData.move_timeline} · ${formData.rent_budget} · ${formData.occupation} · pets ${formData.pets}`;
+      return `Alquiler largo plazo: ${optionLabel(MOVE_TIMELINES, formData.move_timeline)} · ${optionLabel(RENT_BUDGETS, formData.rent_budget)} · ${optionLabel(OCCUPATIONS, formData.occupation)} · ${optionLabel(PETS, formData.pets)}`;
     }
     return 'Precalificación alquiler Smart Bio';
   };
@@ -289,9 +303,7 @@ export default function RentalCaptureWizard({ backendUrl, slug, lang, pageUrl, o
     'h-11 w-full rounded-xl border border-[var(--bio-border)] bg-[var(--bio-bg)] px-3 text-sm text-[var(--bio-text)] outline-none transition focus:border-[var(--bio-primary)]';
 
   const qualifyTitle =
-    formData.rental_type === 'long_term'
-      ? 'Calificación para alquiler a largo plazo'
-      : 'Calificación para alquiler vacacional';
+    formData.rental_type === 'long_term' ? 'Contanos sobre tu búsqueda' : 'Contanos sobre tu estadía';
 
   return (
     <div className="w-full py-1">
@@ -363,8 +375,8 @@ export default function RentalCaptureWizard({ backendUrl, slug, lang, pageUrl, o
             {currentStep === 1 && (
               <div className="space-y-4">
                 <div>
-                  <h3 className="text-lg font-semibold">Filtro de intención</h3>
-                  <p className="mt-1 text-sm text-[var(--bio-muted)]">¿Qué tipo de alquiler estás buscando?</p>
+                  <h3 className="text-lg font-semibold">¿Qué tipo de alquiler buscás?</h3>
+                  <p className="mt-1 text-sm text-[var(--bio-muted)]">Elegí una opción.</p>
                 </div>
                 <div className="space-y-2">
                   {RENTAL_TYPES.map((item) => (
@@ -385,11 +397,11 @@ export default function RentalCaptureWizard({ backendUrl, slug, lang, pageUrl, o
               <div className="space-y-4">
                 <div>
                   <h3 className="text-lg font-semibold">{qualifyTitle}</h3>
-                  <p className="mt-1 text-sm text-[var(--bio-muted)]">Datos de la estadía temporal.</p>
+                  <p className="mt-1 text-sm text-[var(--bio-muted)]">Con esto te mostramos opciones para tus fechas.</p>
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <label className="text-sm font-medium">Check-in</label>
+                    <label className="text-sm font-medium">Llegada</label>
                     <input
                       className={inputClass}
                       type="date"
@@ -398,7 +410,7 @@ export default function RentalCaptureWizard({ backendUrl, slug, lang, pageUrl, o
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-sm font-medium">Check-out</label>
+                    <label className="text-sm font-medium">Salida</label>
                     <input
                       className={inputClass}
                       type="date"
@@ -433,7 +445,7 @@ export default function RentalCaptureWizard({ backendUrl, slug, lang, pageUrl, o
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <p className="text-sm font-medium">¿Cuál es el motivo de tu viaje o estancia?</p>
+                  <p className="text-sm font-medium">¿Cuál es el motivo de tu viaje o estadía?</p>
                   <div className="space-y-2">
                     {STAY_REASONS.map((item) => (
                       <button
@@ -454,7 +466,7 @@ export default function RentalCaptureWizard({ backendUrl, slug, lang, pageUrl, o
               <div className="space-y-4">
                 <div>
                   <h3 className="text-lg font-semibold">{qualifyTitle}</h3>
-                  <p className="mt-1 text-sm text-[var(--bio-muted)]">Datos para calificar la búsqueda de vivienda.</p>
+                  <p className="mt-1 text-sm text-[var(--bio-muted)]">Con esto te mostramos opciones que se ajusten a lo que necesitás.</p>
                 </div>
                 <div className="space-y-2">
                   <p className="text-sm font-medium">¿Cuándo necesitás mudarte?</p>
@@ -528,7 +540,7 @@ export default function RentalCaptureWizard({ backendUrl, slug, lang, pageUrl, o
                 <p className="text-sm text-[var(--bio-muted)]">
                   {formData.rental_type === 'vacation'
                     ? 'Ya tenemos tu consulta vacacional. Te contactamos con opciones según tus fechas.'
-                    : 'Ya tenemos tu perfil de alquiler. Te vamos a contactar con viviendas alineadas a tu presupuesto.'}
+                    : 'Ya sabemos qué estás buscando. Te vamos a contactar con opciones que se ajusten a tu presupuesto.'}
                 </p>
               </div>
             )}

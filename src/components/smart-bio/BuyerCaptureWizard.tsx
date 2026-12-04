@@ -19,7 +19,7 @@ export type BuyerFormData = {
 const STEPS = [
   { id: 'contact', title: 'Contacto' },
   { id: 'profile', title: 'Objetivo' },
-  { id: 'capacity', title: 'Capacidad' },
+  { id: 'capacity', title: 'Presupuesto' },
   { id: 'thanks', title: 'Listo' },
 ] as const;
 
@@ -71,6 +71,12 @@ const contentVariants = {
   visible: { opacity: 1, x: 0, transition: { duration: 0.25 } },
   exit: { opacity: 0, x: -40, transition: { duration: 0.18 } },
 };
+
+// El mensaje de cada paso queda en la conversación del lead y lo lee el vendedor en el CRM: va con los mismos
+// rótulos que ve el cliente, no con los códigos (los códigos viajan aparte, en capture_fields).
+function optionLabel(options: ReadonlyArray<{ value: string; label: string }>, value: string): string {
+  return options.find((item) => item.value === value)?.label || value;
+}
 
 function storageKey(slug: string) {
   return `sp_bio_buyer_${slug}`;
@@ -164,10 +170,10 @@ export default function BuyerCaptureWizard({ backendUrl, slug, lang, pageUrl, on
   const stepMessage = (step: number) => {
     if (step === 1) return 'Compra paso 1: datos de contacto';
     if (step === 2) {
-      return `Compra paso 2: objetivo ${formData.objective} · tipo ${formData.property_type}`;
+      return `Compra paso 2: objetivo ${optionLabel(OBJECTIVES, formData.objective)} · tipo ${optionLabel(PROPERTY_TYPES, formData.property_type)}`;
     }
     if (step === 3) {
-      return `Compra paso 3: financiamiento ${formData.financing} · presupuesto ${formData.budget_range} · plazo ${formData.purchase_timeline}`;
+      return `Compra paso 3: financiamiento ${optionLabel(FINANCING, formData.financing)} · presupuesto ${optionLabel(BUDGET_RANGES, formData.budget_range)} · plazo ${optionLabel(TIMELINES, formData.purchase_timeline)}`;
     }
     return 'Precalificación compra Smart Bio';
   };
@@ -312,7 +318,7 @@ export default function BuyerCaptureWizard({ backendUrl, slug, lang, pageUrl, on
               <div className="space-y-4">
                 <div>
                   <h3 className="text-lg font-semibold">Perfil y objetivo</h3>
-                  <p className="mt-1 text-sm text-[var(--bio-muted)]">Nos ayuda a segmentar tu búsqueda.</p>
+                  <p className="mt-1 text-sm text-[var(--bio-muted)]">Así entendemos qué estás buscando.</p>
                 </div>
                 <div className="space-y-2">
                   <p className="text-sm font-medium">¿Cuál es tu objetivo principal?</p>
@@ -345,8 +351,8 @@ export default function BuyerCaptureWizard({ backendUrl, slug, lang, pageUrl, on
             {currentStep === 2 && (
               <div className="space-y-4">
                 <div>
-                  <h3 className="text-lg font-semibold">Capacidad y tiempo</h3>
-                  <p className="mt-1 text-sm text-[var(--bio-muted)]">Calificación técnica para priorizar tu búsqueda.</p>
+                  <h3 className="text-lg font-semibold">Presupuesto y plazos</h3>
+                  <p className="mt-1 text-sm text-[var(--bio-muted)]">Así te mostramos opciones que estén a tu alcance.</p>
                 </div>
                 <div className="space-y-2">
                   <p className="text-sm font-medium">¿Cómo planeás financiar la adquisición?</p>
@@ -388,7 +394,7 @@ export default function BuyerCaptureWizard({ backendUrl, slug, lang, pageUrl, on
                 </div>
                 <h3 className="text-lg font-semibold">¡Gracias!</h3>
                 <p className="text-sm text-[var(--bio-muted)]">
-                  Ya tenemos tu perfil de búsqueda. Te vamos a contactar con oportunidades alineadas a tu objetivo.
+                  Ya sabemos qué estás buscando. Te vamos a contactar con opciones que se ajusten a lo que necesitás.
                 </p>
               </div>
             )}
