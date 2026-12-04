@@ -120,8 +120,6 @@ export default async function OwnerCapturePage({
   const tenant = portfolio?.tenant || null;
   if (!tenant) notFound();
 
-  const properties = Array.isArray(portfolio?.properties) ? portfolio.properties : [];
-  const defaultPropertyId = properties[0]?.id ?? null;
   const vcardUrlFromApi = String(tenant.vcard_url || '').trim().replace(
     /\/vcard\/([^/?#]+)\.vcf(?=$|[?#])/i,
     '/vcard/$1'
@@ -154,7 +152,6 @@ export default async function OwnerCapturePage({
       socialLinks={tenant.social_links || null}
       vcardUrl={vcardUrl || null}
       vcardQrDataUrl={vcardQrDataUrl || null}
-      defaultPropertyId={defaultPropertyId}
       referralCode={referralCode}
       config={tenant.owner_capture || null}
     />

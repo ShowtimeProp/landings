@@ -331,9 +331,10 @@ function getWhatsappUrl(
   const digits = (phone || '').replace(/[^\d]/g, '');
   if (!digits) return null;
   const baseMessage = `Hola ${tenantName || ''}, vi tu portfolio y me interesa una propiedad.`;
+  // El origen (portfolio) lo deduce el bot de la frase «vi tu portfolio»: no hace falta escribirlo.
   const messageWithTracking = campaignQueryString
-    ? `${baseMessage} source=portfolio_page ${campaignQueryString.replace(/&/g, ' ')}`
-    : `${baseMessage} source=portfolio_page`;
+    ? `${baseMessage} ${campaignQueryString.replace(/&/g, ' ')}`
+    : baseMessage;
   const message = encodeURIComponent(messageWithTracking);
   return `https://wa.me/${digits}?text=${message}`;
 }
@@ -732,7 +733,6 @@ export default async function PortfolioPage({
                 <PortfolioContactActions
                   backendUrl={BACKEND_URL}
                   tenantSlug={tenant.slug}
-                  defaultPropertyId={properties[0]?.id ?? null}
                   whatsappUrl={whatsappUrl}
                   referralCode={referralCode}
                   campaignQueryString={campaignQueryString}

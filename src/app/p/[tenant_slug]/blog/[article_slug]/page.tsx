@@ -131,7 +131,8 @@ function getWhatsappUrl(phone?: string | null, tenantName?: string, articleTitle
   const digits = (phone || '').replace(/[^\d]/g, '');
   if (!digits) return null;
   const baseMessage = `Hola ${tenantName || ''}, leí la nota ${articleTitle || ''} y me gustaría consultar.`;
-  const message = campaignQueryString ? `${baseMessage} source=blog ${campaignQueryString.replace(/&/g, ' ')}` : `${baseMessage} source=blog`;
+  // El origen (blog) lo deduce el bot de la frase «leí la nota»: no hace falta escribirlo.
+  const message = campaignQueryString ? `${baseMessage} ${campaignQueryString.replace(/&/g, ' ')}` : baseMessage;
   return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
 }
 

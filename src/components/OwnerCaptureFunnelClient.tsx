@@ -243,9 +243,10 @@ export default function OwnerCaptureFunnelClient({
     const digits = String(whatsapp || '').replace(/[^\d]/g, '');
     if (!digits) return null;
     const baseMessage = `Hola ${tenantName || ''}, quiero consultar por la captación de mi propiedad.`;
+    // El origen (captación) lo deduce el bot de la frase: no hace falta escribirlo.
     const messageWithTracking = campaignQueryString
-      ? `${baseMessage} source=owner_capture ${campaignQueryString.replace(/&/g, ' ')}`
-      : `${baseMessage} source=owner_capture`;
+      ? `${baseMessage} ${campaignQueryString.replace(/&/g, ' ')}`
+      : baseMessage;
     return `https://wa.me/${digits}?text=${encodeURIComponent(messageWithTracking)}`;
   }, [campaignQueryString, tenantName, whatsapp]);
 
