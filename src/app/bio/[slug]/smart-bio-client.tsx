@@ -171,6 +171,93 @@ const PROPERTY_TYPE_LABELS: Record<'es' | 'en' | 'pt', Record<string, string>> =
   },
 };
 
+type Lang = 'es' | 'en' | 'pt';
+
+const CV_KEYS = ['zones', 'specialty', 'languages', 'license', 'closed_operations'] as const;
+type CvKey = (typeof CV_KEYS)[number];
+
+// Textos fijos de la página (los editables vienen de language_config). La Bio se ofrece en ES/EN/PT.
+const UI_TEXT: Record<
+  Lang,
+  {
+    agency: string;
+    broker: string;
+    open: string;
+    reviewsText: string;
+    reviewsCta: string;
+    madeWith: string;
+    cv: Record<CvKey, string>;
+  }
+> = {
+  es: {
+    agency: 'Inmobiliaria',
+    broker: 'Martillero / Corredor Público Responsable',
+    open: 'Abrir',
+    reviewsText: 'Las opiniones están en Google. Abrí el perfil para leer las reseñas.',
+    reviewsCta: 'Ver reseñas en Google',
+    madeWith: 'Hecho con ShowtimeProp',
+    cv: {
+      zones: 'Zonas',
+      specialty: 'Especialidad',
+      languages: 'Idiomas',
+      license: 'Matrícula',
+      closed_operations: 'Operaciones cerradas',
+    },
+  },
+  en: {
+    agency: 'Real estate agency',
+    broker: 'Licensed broker in charge',
+    open: 'Open',
+    reviewsText: 'Our reviews are on Google. Open the profile to read them.',
+    reviewsCta: 'See reviews on Google',
+    madeWith: 'Made with ShowtimeProp',
+    cv: {
+      zones: 'Areas',
+      specialty: 'Specialty',
+      languages: 'Languages',
+      license: 'License',
+      closed_operations: 'Closed deals',
+    },
+  },
+  pt: {
+    agency: 'Imobiliária',
+    broker: 'Corretor responsável',
+    open: 'Abrir',
+    reviewsText: 'As avaliações estão no Google. Abra o perfil para lê-las.',
+    reviewsCta: 'Ver avaliações no Google',
+    madeWith: 'Feito com ShowtimeProp',
+    cv: {
+      zones: 'Regiões',
+      specialty: 'Especialidade',
+      languages: 'Idiomas',
+      license: 'Registro',
+      closed_operations: 'Negócios fechados',
+    },
+  },
+};
+
+// Ambientes si están cargados; si no, dormitorios con su propio rótulo (nunca dormitorios como ambientes).
+function roomsLabel(ambientes: number | null | undefined, bedrooms: number | null | undefined, lang: Lang): string | null {
+  const rooms = Number(ambientes);
+  if (ambientes != null && rooms > 0) {
+    if (lang === 'en') return `${rooms} ${rooms === 1 ? 'room' : 'rooms'}`;
+    if (lang === 'pt') return `${rooms} ${rooms === 1 ? 'cômodo' : 'cômodos'}`;
+    return `${rooms} amb.`;
+  }
+  const beds = Number(bedrooms);
+  if (bedrooms != null && beds > 0) {
+    if (lang === 'en') return `${beds} ${beds === 1 ? 'bedroom' : 'bedrooms'}`;
+    if (lang === 'pt') return `${beds} ${beds === 1 ? 'quarto' : 'quartos'}`;
+    return `${beds} dorm.`;
+  }
+  return null;
+}
+
+// El CRM abre la Bio con ?vista_previa=1: el dueño mirándola no suma visitas ni clics.
+function isCrmPreview(): boolean {
+  return typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('vista_previa') === '1';
+}
+
 function firstImage(images?: unknown[]): string {
   const first = Array.isArray(images) ? images[0] : null;
   if (typeof first === 'string') return first;
@@ -345,10 +432,18 @@ export default function SmartBioClient({
   const upcomingMode = nextMode(mode);
   const ref = profile.ref_code || initialData.widget_context?.seller_ref_code || '';
   const pageUrl = typeof window !== 'undefined' ? window.location.href : '';
-  const whatsappText = `Hola, vi tu Smart Bio y quiero consultar. ref=${ref || '-'} source=smart_bio`;
+  // El bot reconoce el origen por «vi tu Smart Bio» (no cambiar esa frase) y el ref atribuye el chat al vendedor.
+  const whatsappText = `Hola, vi tu Smart Bio y quiero consultar.${ref ? ` ref=${ref}` : ''}`;
   const whatsappHref = buildWhatsappLink(String(contact.whatsapp || contact.phone || ''), whatsappText);
   const martilleroName = String(initialData.tenant.martillero_responsable || '').trim();
   const martilleroReg = String(initialData.tenant.martillero_registro || '').trim();
+  const ui = UI_TEXT[lang];
+  const cvEntries = CV_KEYS.map((key) => ({ key, value: String(profile.cv?.[key] ?? '').trim() })).filter(
+    (entry) => entry.value
+  );
+  const podcastUrl = blocks.podcast ? String(profile.media?.podcast_url || '').trim() : '';
+  const blogHref = blocks.blogs ? String(initialData.links?.blog || '').trim() : '';
+  const customLinks = (profile.custom_links || []).filter((link) => link.url);
 
   const captureTabs = useMemo(() => {
     const tabs: Array<{ intent: CaptureIntent; label: string }> = [];
@@ -380,6 +475,7 @@ export default function SmartBioClient({
   }, [contact, initialData.tenant.social_links]);
 
   const track = async (eventType: string, eventData: Record<string, unknown> = {}) => {
+    if (isCrmPreview()) return;
     await fetch(`${backendUrl}/api/track`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -519,7 +615,6 @@ export default function SmartBioClient({
     const url = new URL(window.location.href);
     url.searchParams.set('lang', next);
     window.history.replaceState({}, '', url.toString());
-    void track('bio_card_click', { card: 'lang_cycle', lang: next });
   };
 
   const submit = async (e: FormEvent) => {
@@ -573,7 +668,7 @@ export default function SmartBioClient({
               />
             ) : null}
             <span className="min-w-0">
-              <span className={`block text-[10px] uppercase tracking-[0.16em] ${theme.mutedTextClass}`}>Inmobiliaria</span>
+              <span className={`block text-[10px] uppercase tracking-[0.16em] ${theme.mutedTextClass}`}>{ui.agency}</span>
               <span className="block truncate text-sm font-semibold leading-tight">{initialData.tenant.name}</span>
             </span>
           </a>
@@ -753,7 +848,6 @@ export default function SmartBioClient({
             className={`bio-glass-btn bio-glass-btn--primary mt-4 flex items-center justify-between p-4 ${theme.radiusClass}`}
           >
             <span className="text-sm font-semibold">{currentText.portfolio_title || 'Ver portfolio'}</span>
-            <span className="text-sm opacity-70">/p/{initialData.tenant.slug}</span>
           </a>
         ) : null}
 
@@ -773,11 +867,11 @@ export default function SmartBioClient({
                 const image = firstImage(property.images);
                 const operation = labelFromDict(property.operation_type, OPERATION_LABELS[lang]);
                 const propertyType = labelFromDict(property.property_type, PROPERTY_TYPE_LABELS[lang]);
-                const rooms = property.ambientes ?? property.bedrooms;
+                const rooms = roomsLabel(property.ambientes, property.bedrooms, lang);
                 const address = formatAddress(property.address);
                 const meta: string[] = [];
                 if (propertyType) meta.push(propertyType);
-                if (rooms != null) meta.push(`${rooms} amb.`);
+                if (rooms) meta.push(rooms);
                 if (property.area_sqm != null) meta.push(`${Number(property.area_sqm)} m²`);
                 return (
                   <a
@@ -821,13 +915,7 @@ export default function SmartBioClient({
         {blocks.google_reviews && googleReviewsUrl ? (
           <section className={`mt-6 p-4 ${theme.cardClass} ${theme.borderClass}`}>
             <h2 className="text-lg font-semibold">{currentText.reviews_title || 'Opiniones de clientes'}</h2>
-            <p className={`mt-2 text-sm ${theme.mutedTextClass}`}>
-              {lang === 'en'
-                ? 'Read our Google Reviews on Google.'
-                : lang === 'pt'
-                  ? 'Veja as avaliações no Google.'
-                  : 'Las opiniones están en Google. Abrí el perfil para ver rating y reseñas reales.'}
-            </p>
+            <p className={`mt-2 text-sm ${theme.mutedTextClass}`}>{ui.reviewsText}</p>
             <a
               href={googleReviewsUrl}
               target="_blank"
@@ -835,40 +923,39 @@ export default function SmartBioClient({
               onClick={() => track('bio_card_click', { card: 'google_reviews' })}
               className={`mt-4 ${glassPrimaryBtnClass}`}
             >
-              {lang === 'en' ? 'View Google Reviews' : lang === 'pt' ? 'Ver Google Reviews' : 'Ver Google Reviews'}
+              {ui.reviewsCta}
             </a>
           </section>
         ) : null}
 
-        {blocks.commercial_cv && (
+        {blocks.commercial_cv && cvEntries.length ? (
           <section className={`mt-6 p-4 ${theme.cardClass} ${theme.borderClass}`}>
             <h2 className="text-lg font-semibold">{currentText.cv_title || 'Perfil comercial'}</h2>
             <div className={`mt-3 grid gap-2 text-sm ${theme.mutedTextClass}`}>
-              {['zones', 'specialty', 'languages', 'license', 'closed_operations'].map((key) =>
-                profile.cv?.[key] ? (
-                  <p key={key}>
-                    <span className="font-semibold text-[var(--bio-text)]">{key.replace('_', ' ')}:</span> {profile.cv[key]}
-                  </p>
-                ) : null
-              )}
+              {cvEntries.map(({ key, value }) => (
+                <p key={key}>
+                  <span className="font-semibold text-[var(--bio-text)]">{ui.cv[key]}:</span> {value}
+                </p>
+              ))}
             </div>
           </section>
-        )}
+        ) : null}
 
-        {(blocks.podcast && profile.media?.podcast_url) || initialData.links?.blog || profile.custom_links?.length ? (
+        {podcastUrl || blogHref || customLinks.length ? (
           <section className="mt-6 grid gap-2">
-            {blocks.podcast && profile.media?.podcast_url ? <LinkPill href={profile.media.podcast_url} label={currentText.podcast_title || 'Podcast'} theme={theme} onClick={() => track('bio_card_click', { card: 'podcast' })} /> : null}
-            {initialData.links?.blog ? (
+            {podcastUrl ? <LinkPill href={podcastUrl} label={currentText.podcast_title || 'Podcast'} openLabel={ui.open} theme={theme} onClick={() => track('bio_card_click', { card: 'podcast' })} /> : null}
+            {blogHref ? (
               <LinkPill
-                href={initialData.links.blog}
+                href={blogHref}
                 label={currentText.blogs_title || 'Blog inmobiliario'}
+                openLabel={ui.open}
                 theme={theme}
                 onClick={() => track('bio_card_click', { card: 'blogs' })}
               />
             ) : null}
-            {(profile.custom_links || []).map((link, index) =>
-              link.url ? <LinkPill key={`${link.url}-${index}`} href={link.url} label={link.label || link.url} theme={theme} onClick={() => track('bio_card_click', { card: 'custom_link', url: link.url })} /> : null
-            )}
+            {customLinks.map((link, index) => (
+              <LinkPill key={`${link.url}-${index}`} href={String(link.url)} label={link.label || String(link.url)} openLabel={ui.open} theme={theme} onClick={() => track('bio_card_click', { card: 'custom_link', url: link.url })} />
+            ))}
           </section>
         ) : null}
 
@@ -895,12 +982,12 @@ export default function SmartBioClient({
           <p>{initialData.tenant.name}</p>
           {martilleroName || martilleroReg ? (
             <p className="mt-2 leading-relaxed">
-              Martillero / Corredor Público Responsable
+              {ui.broker}
               {martilleroName ? `: ${martilleroName}` : ''}
               {martilleroReg ? ` · Reg. ${martilleroReg}` : ''}
             </p>
           ) : null}
-          <p className="mt-1">Powered by Showtime Prop</p>
+          <p className="mt-1">{ui.madeWith}</p>
         </footer>
       </section>
     </main>
@@ -945,11 +1032,13 @@ function FunnelCard({
 function LinkPill({
   href,
   label,
+  openLabel,
   onClick,
   theme,
 }: {
   href: string;
   label: string;
+  openLabel: string;
   onClick: () => void;
   theme: ReturnType<typeof resolveBioTheme>;
 }) {
@@ -962,7 +1051,7 @@ function LinkPill({
       className={`bio-glass-btn flex items-center justify-between px-4 py-3 text-sm font-semibold ${theme.radiusClass}`}
     >
       <span>{label}</span>
-      <span className={theme.mutedTextClass}>Abrir</span>
+      <span className={theme.mutedTextClass}>{openLabel}</span>
     </a>
   );
 }
