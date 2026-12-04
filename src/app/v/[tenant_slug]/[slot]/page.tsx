@@ -60,10 +60,14 @@ function safePortfolioUrl(value: unknown): string | null {
   }
 }
 
+// La vista previa del CRM no es un escaneo: sin cartel, sin «source=qr» y sin el ref del vendedor (si no, las visitas y
+// un chat de prueba se le atribuyen al referente). El ref sólo lo pone el backend al armar el destino del cartel.
 function withoutCartelAttribution(rawUrl: string): string {
   try {
     const url = new URL(rawUrl);
     url.searchParams.delete("qr_slot");
+    url.searchParams.delete("ref");
+    if (url.searchParams.get("source") === "qr") url.searchParams.delete("source");
     return url.toString();
   } catch {
     return rawUrl;
