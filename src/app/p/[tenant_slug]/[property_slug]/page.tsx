@@ -318,8 +318,9 @@ export default async function PropertyLandingPage({
     const firstValue = firstSearchValue(value).trim();
     if (firstValue) campaignSearchParams.set(key, firstValue);
   }
+  // Sin «source=referral»: el cliente lo veía escrito, el bot saca el origen del ref= y, desde un cartel con vendedor
+  // elegido, pisaba el source=qr y la consulta salía como «Referido» en vez de «Cartel con QR».
   if (referralCode) campaignSearchParams.set("ref", referralCode);
-  if (referralCode) campaignSearchParams.set("source", "referral");
   const trackedWhatsappText = appendCampaignParamsToMessage(
     whatsappText,
     campaignParamsFromSearchParams(campaignSearchParams)
