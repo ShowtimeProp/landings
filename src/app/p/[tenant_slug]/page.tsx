@@ -450,7 +450,7 @@ export default async function PortfolioPage({
     tenant.name;
   const portfolioBio =
     String(tenant.portfolio_bio || '').trim() ||
-    `Referente comercial de ${tenant.tenant_name || tenant.name}. Podés contactar por WhatsApp, email o agendar sus datos con QR. Te atendemos las 24hs los 365 dias del año!`;
+    `Referente comercial de ${tenant.tenant_name || tenant.name}. Escribinos desde esta página o guardá nuestros datos con el QR.`;
   const martilleroName = String(tenant.martillero_responsable || '').trim();
   const martilleroReg = String(tenant.martillero_registro || '').trim();
   const vcardUrlFromApi = String(tenant.vcard_url || '').trim().replace(

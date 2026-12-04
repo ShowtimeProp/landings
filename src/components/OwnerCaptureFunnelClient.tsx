@@ -203,7 +203,7 @@ export default function OwnerCaptureFunnelClient({
     : '#111827';
   const portfolioHeroText =
     String(portfolioBio || '').trim() ||
-    `Referente comercial de ${tenantName}. Podés contactar por WhatsApp, email o agendar sus datos con QR. Te atendemos las 24hs los 365 dias del año!`;
+    `Referente comercial de ${tenantName}. Escribinos desde esta página o guardá nuestros datos con el QR.`;
 
   useEffect(() => {
     const normalized = themeParam || getStoredThemeMode();
